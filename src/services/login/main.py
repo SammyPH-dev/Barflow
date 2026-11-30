@@ -33,8 +33,8 @@ app = FastAPI(title="Barflow Login Service")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-    allow_methods=["POST"],
-    allow_headers=["Content-Type"],
+    allow_methods=["GET","POST"],
+    allow_headers=["Content-Type","Authorization"],
 )
 app.include_router(router)
 
