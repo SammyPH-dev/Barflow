@@ -21,6 +21,7 @@ def test_create_order_applies_promo_to_initial_items():
         ),
     )
 
+    assert order is not None
     assert order.bartender_id is None
     assert order.subtotal == Decimal("20.00")
     assert order.discount_amount == Decimal("2.00")

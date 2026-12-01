@@ -1,4 +1,4 @@
-from common.base import Base
+from services.orders.base import Base
 
 import enum
 from datetime import datetime
