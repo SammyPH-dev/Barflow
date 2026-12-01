@@ -6,7 +6,7 @@ from services.discount.schema import DiscountCreate, DiscountResponse, DiscountU
 from services.discount.service import DiscountService
 
 
-router = APIRouter(prefix="/api/v1/discount", tags=["discount"])
+router = APIRouter(prefix="/api/v1/discounts", tags=["discount"])
 discount_service=DiscountService()
 
 # CREATE
@@ -35,7 +35,7 @@ async def read_all_discounts(db:Session = Depends(get_db)):
     return discount_service.fetch_all_discounts(db)
 
 # UPDATE
-@router.put("/{order_id}", response_model=DiscountResponse)
+@router.put("/{discount_id}", response_model=DiscountResponse)
 async def update_discount(discount_id: int, data:DiscountUpdate, db:Session = Depends(get_db)):
     discount = discount_service.update_discount(db, discount_id, data)
     if discount is None:
@@ -43,7 +43,7 @@ async def update_discount(discount_id: int, data:DiscountUpdate, db:Session = De
     return discount
 
 # DELETE
-@router.delete("/{order_id}", response_model=bool)
+@router.delete("/{discount_id}", response_model=bool)
 async def delete_discount(discount_id: int, db:Session=Depends(get_db)):
     deleted = discount_service.delete_discount(db, discount_id)
     if not deleted:

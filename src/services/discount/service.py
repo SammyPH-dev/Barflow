@@ -25,6 +25,7 @@ class DiscountService():
             is_active=data.is_active
         )
         db.add(discount)
+        db.commit()
         db.flush()
         return discount
     
