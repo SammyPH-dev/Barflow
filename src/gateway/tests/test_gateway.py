@@ -113,7 +113,7 @@ class GatewayTests(unittest.TestCase):
 
         response = self.client.get('/api/v1/inventory/stock', headers=bearer(token))
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(self.calls[0].headers['x-user-id'], str(user.user_id))
+        self.assertEqual(self.calls[0].headers['x-user-id'], str(user._id))
         self.assertEqual(self.calls[0].headers['x-user-role'], 'manager')
 
     def test_role_is_lowercase(self):

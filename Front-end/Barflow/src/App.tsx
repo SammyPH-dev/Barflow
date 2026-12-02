@@ -19,20 +19,20 @@ export default function App() {
   const [username, setUsername] = useState('Alex L.')
 
 
-  // Picks the page to show. Every page gets the current page and the function to change it,
-  // and passes them to its own Sidebar.
-  function renderPage() {
+  // Picks the page to show. Every page gets the current page and the function to change it
+  // (passed to its own Sidebar), and the token it sends to the API Gateway with each request.
+  function renderPage(token: string) {
     switch (page) {
       case 'Sales':
-        return <RecommendationsPage activePage={page} onNavigate={setPage} />
+        return <RecommendationsPage activePage={page} onNavigate={setPage} accessToken={token} />
       case 'Bills':
-        return <BillsPage activePage={page} onNavigate={setPage} />
+        return <BillsPage activePage={page} onNavigate={setPage} accessToken={token} />
       case 'Inventory':
-        return <InventoryPage activePage={page} onNavigate={setPage} />
+        return <InventoryPage activePage={page} onNavigate={setPage} accessToken={token} />
       case 'Discounts':
-        return <DiscountsPage activePage={page} onNavigate={setPage} />
+        return <DiscountsPage activePage={page} onNavigate={setPage} accessToken={token} />
       case 'Activity':
-        return <ActivityPage activePage={page} onNavigate={setPage} />
+        return <ActivityPage activePage={page} onNavigate={setPage} accessToken={token} />
     }
   }
 
@@ -41,8 +41,8 @@ export default function App() {
   return (
     <div className="app-shell">
       <Header page={headerLabel} />
-      {isConnected ? (
-        renderPage()
+      {accessToken !== null ? (
+        renderPage(accessToken)
       ) : (
         <main className="app-main">
           <ProfileSelection onSelectProfile={setUsername} />

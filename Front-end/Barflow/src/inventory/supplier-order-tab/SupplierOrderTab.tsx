@@ -1,16 +1,16 @@
 import { useState } from "react"
 import { ArrowRight, ChevronDown, CreditCard, Minus, MoreHorizontal, Package, Plus } from "lucide-react"
-import { formatMoney, formatQuantity } from "../utils/format"
+import { decimalToCents, formatMoney, formatQuantity } from "../utils/format"
+import { SALES_TAX_PERCENT, salesTaxCents } from "../utils/tax"
 import type { InventoryItem, OrderLine } from "../types"
 import "./SupplierOrderTab.css"
-
-const SALES_TAX_PERCENT = 14.975
 
 type SupplierOrderTabProps = {
     ingredients: InventoryItem[]
     lines: OrderLine[] // ingredients added with "+" (here or in the Inventory tab)
-    orderNumber: number
     confirmation: string | null // message shown after an order is placed
+    error: string | null // message shown if the order is refused
+    isOrdering: boolean // an order is being sent: the "Order" buttons wait
     onAdd: (item: InventoryItem) => void
     onChangeQuantity: (ingredientId: number, change: number) => void
     onOrder: (ingredientIds: number[]) => void
@@ -26,13 +26,15 @@ function today(): string {
 
 
 // Reorder stock tab: the supplier order being prepared
-export default function SupplierOrderTab({ ingredients, lines, orderNumber, confirmation, onAdd, onChangeQuantity, onOrder }: SupplierOrderTabProps) {
+export default function SupplierOrderTab({ ingredients, lines, confirmation, error, isOrdering, onAdd, onChangeQuantity, onOrder }: SupplierOrderTabProps) {
     const [isExpanded, setIsExpanded] = useState(true) // the order details are shown
     const [isPicking, setIsPicking] = useState(false) // the list to add an ingredient is shown
 
-    // Money is in cents (whole numbers) to avoid float rounding errors
-    const subtotalCents = lines.reduce((sum, line) => sum + line.product.priceCents * line.quantity, 0)
-    const taxCents = Math.round((subtotalCents * SALES_TAX_PERCENT) / 100)
+    // Money is in cents (whole numbers) to avoid float rounding errors.
+    // The package price comes from the inventory service as text ("28.00")
+    const lineCents = (line: OrderLine) => decimalToCents(line.item.package_price) * line.quantity
+    const subtotalCents = lines.reduce((sum, line) => sum + lineCents(line), 0)
+    const taxCents = salesTaxCents(subtotalCents)
     const totalCents = subtotalCents + taxCents
 
     const addedIds = lines.map((line) => line.item.id)
@@ -85,7 +87,8 @@ export default function SupplierOrderTab({ ingredients, lines, orderNumber, conf
                         <Package size={20} aria-hidden="true" />
                     </div>
                     <div className="supplier-order__selector-info">
-                        <strong>Order #{String(orderNumber).padStart(5, "0")}</strong>
+                        {/* the order number is given by the inventory service once the order is placed */}
+                        <strong>New order</strong>
                         <span>Date: {today()}</span>
                     </div>
                     <ChevronDown size={16} className={isExpanded ? "supplier-order__chevron" : "supplier-order__chevron supplier-order__chevron--closed"} aria-hidden="true" />
@@ -93,6 +96,8 @@ export default function SupplierOrderTab({ ingredients, lines, orderNumber, conf
             </div>
 
             {confirmation && <p className="supplier-order__confirmation" role="status">{confirmation}</p>}
+            {error && <p className="supplier-order__error" role="alert">{error}</p>}
+            {isOrdering && <p className="supplier-order__confirmation" role="status">Placing the order…</p>}
 
             <div id="supplier-order-lines" hidden={!isExpanded}>
                 {lines.length === 0 ? (
@@ -105,7 +110,7 @@ export default function SupplierOrderTab({ ingredients, lines, orderNumber, conf
                             <li key={line.item.id} className="supplier-order__line">
                                 <div className="supplier-order__line-top">
                                     <strong>{line.item.name}</strong>
-                                    <span>{formatMoney(line.product.priceCents * line.quantity)}</span>
+                                    <span>{formatMoney(lineCents(line))}</span>
                                 </div>
 
                                 <div className="supplier-order__line-controls">
@@ -120,10 +125,15 @@ export default function SupplierOrderTab({ ingredients, lines, orderNumber, conf
                                     </div>
 
                                     <span className="supplier-order__unit-price">
-                                        {formatMoney(line.product.priceCents)} each ({formatQuantity(String(line.product.packageSize), line.item.mesure_unit)})
+                                        {formatMoney(decimalToCents(line.item.package_price))} each ({formatQuantity(line.item.package_size, line.item.mesure_unit)})
                                     </span>
 
-                                    <button type="button" className="supplier-order__order-btn supplier-order__order-btn--line" onClick={() => onOrder([line.item.id])}>
+                                    <button
+                                        type="button"
+                                        className="supplier-order__order-btn supplier-order__order-btn--line"
+                                        disabled={isOrdering}
+                                        onClick={() => onOrder([line.item.id])}
+                                    >
                                         <span className="supplier-order__order-label">
                                             <CreditCard size={14} /> Order
                                         </span>
@@ -186,7 +196,7 @@ export default function SupplierOrderTab({ ingredients, lines, orderNumber, conf
             <button
                 type="button"
                 className="supplier-order__order-btn supplier-order__order-btn--all"
-                disabled={lines.length === 0}
+                disabled={lines.length === 0 || isOrdering}
                 onClick={() => onOrder(addedIds)}
             >
                 <span className="supplier-order__order-label">

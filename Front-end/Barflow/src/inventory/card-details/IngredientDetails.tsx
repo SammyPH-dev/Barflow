@@ -1,5 +1,5 @@
 import DetailsPopup from "./DetailsPopup"
-import { formatDate, formatQuantity } from "../utils/format"
+import { formatDate, formatDecimalMoney, formatQuantity } from "../utils/format"
 import type { InventoryItem } from "../types"
 import editIcon from "../../assets/edit.svg"
 
@@ -35,6 +35,10 @@ export default function IngredientDetails({ item, onClose }: IngredientDetailsPr
                     <div>
                         <dt>Shelf life</dt>
                         <dd>{item.shelf_life_days === null ? "Does not expire" : `${item.shelf_life_days} days`}</dd>
+                    </div>
+                    <div>
+                        <dt>Supplier package</dt>
+                        <dd>{formatQuantity(item.package_size, item.mesure_unit)} · {formatDecimalMoney(item.package_price)}</dd>
                     </div>
                     <div>
                         <dt>Next expiry</dt>

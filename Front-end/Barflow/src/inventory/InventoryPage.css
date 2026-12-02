@@ -10,3 +10,23 @@
     flex: 1;
     min-width: 0;
 }
+
+/* Loading and error messages, shown instead of a tab */
+.inventory-page__status {
+    margin: 0 0 16px;
+    font-size: 15px;
+    color: #a1a1aa;
+}
+
+/* Touch-first: big enough to tap */
+.inventory-page__retry {
+    min-height: 44px;
+    padding: 0 20px;
+    border: none;
+    border-radius: 10px;
+    background-color: #f2b45a;
+    color: #18181a;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}

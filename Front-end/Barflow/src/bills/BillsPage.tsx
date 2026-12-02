@@ -1,8 +1,8 @@
 import Sidebar from "../navigation/Sidebar";
-import type { SidebarProps } from "../navigation/Sidebar";
+import type { PageProps } from "../navigation/pageProps";
 import "./BillsPage.css";
 
-export default function BillsPage({ activePage, onNavigate }: SidebarProps) {
+export default function BillsPage({ activePage, onNavigate }: PageProps) {
     return (
         <div className="bills-layout">
             <Sidebar activePage={activePage} onNavigate={onNavigate} />

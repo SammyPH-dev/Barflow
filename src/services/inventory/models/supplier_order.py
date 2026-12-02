@@ -47,4 +47,6 @@ class LigneSupplierOrder(Base):
     # the lot created from this line (one lot per line), filled when the order is placed
     _lot_stock_id = Column(Integer, ForeignKey('lot_stock._id'), nullable=True)
     _quantity = Column(Numeric(12, 3), nullable=False)
-    _unit_price = Column(Numeric(10, 2), nullable=False)
+    # price of 1 ml / g / unit: 6 decimals, because a package price divided by its size
+    # rarely gives whole cents (ex: 14.00 $ / 750 ml = 0.018667 $/ml). The total stays rounded to the cent.
+    _unit_price = Column(Numeric(14, 6), nullable=False)

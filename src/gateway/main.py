@@ -24,12 +24,20 @@ import time
 from contextlib import asynccontextmanager
 
 import httpx
+import uvicorn
+from dotenv import find_dotenv, load_dotenv
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 
-from . import config
-from .auth import AuthError, read_user
-from .errors import json_error
-from .proxy import forward
+# Loads the .env file (JWT_SECRET_KEY) BEFORE config is imported: config reads the secret when it is imported.
+# Searches from the folder the gateway is started in, going up to the parent folders.
+# A value already set in the environment takes priority over the file.
+load_dotenv(find_dotenv(usecwd=True))
+
+from src.gateway import config
+from src.gateway.auth import AuthError, read_user
+from src.gateway.errors import json_error
+from src.gateway.proxy import forward
 
 # console output to keep track of what the Gateway is doing
 # logger contains: method, path, status and duration
@@ -66,6 +74,16 @@ async def lifespan(app):
 
 
 app = FastAPI(title='Barflow API Gateway', lifespan=lifespan)
+
+# The browser runs the front end on another port (Vite: 5173), so it refuses the gateway's answers
+# unless the gateway allows that address. Only the gateway needs this: the services are never called
+# by the browser, and must not be (they trust the X-User-* headers without checking a token).
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=['http://localhost:5173', 'http://127.0.0.1:5173'],
+    allow_methods=METHODS,
+    allow_headers=['Content-Type', 'Authorization'],
+)
 
 
 @app.get('/')
@@ -139,3 +157,7 @@ async def handle_request(path, request):
     # headers: only the headers the gateway chose, including x-user-id and x-user-role from the token
     # body: the client's JSON, unchanged, so the service receives the same data
     return await forward(request.app.state.client, service, request.method, url, headers, body) # asynchronous
+
+
+if __name__ == "__main__":
+    uvicorn.run(app, host="0.0.0.0", port=config.PORT)
