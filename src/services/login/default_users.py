@@ -17,12 +17,15 @@ def default_users_if_db_empty(session):
         (Role.EMPLOYEE, "Jason B.", "Jason", "Bussiere","1234", "EMP003", "jason@barflow.com")
     ]
     for role, username, name, lastname, password, emp_number, email in user_data:
-        session.add(User(
+        user = User(
             role=role,
             _username=username,
             _name=name,
             _lastname=lastname,
             _emp_number=emp_number,
             _email=email
-        ))
+        )
+        user.set_password(password)
+        session.add(user)
 
+    

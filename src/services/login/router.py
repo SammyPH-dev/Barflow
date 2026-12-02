@@ -8,7 +8,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import InvalidTokenError
 from sqlalchemy.orm import Session
 
-from .db_connection import get_db
+from src.services.login.db_connection import get_db
 from .repository import SqlAlchemyDatabase
 from .schemas import (
     CurrentUserResponse,
@@ -76,6 +76,7 @@ def get_current_user(
 def login_route(
     request: LoginRequest,
     database: SqlAlchemyDatabase = Depends(get_database),
+    db: Session=Depends(get_db)
 ):
     """Authenticate credentials and return an access token.
 

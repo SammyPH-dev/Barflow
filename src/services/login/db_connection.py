@@ -15,14 +15,14 @@ if not DATABASE_URL:
     raise RuntimeError("DATABASE_URL environment variable is not configured")
 
 engine = create_engine(DATABASE_URL, pool_pre_ping=True)
-Base.metadata.create_all(engine)
+
 SessionLocal = sessionmaker(
     autocommit=False,
     autoflush=False,
     bind=engine,
     expire_on_commit=False,
 )
-default_users_if_db_empty(SessionLocal)
+
 _tables_initialized = False
 _initialization_lock = Lock()
 
@@ -36,6 +36,9 @@ def initialize_database():
     with _initialization_lock:
         if not _tables_initialized:
             Base.metadata.create_all(bind=engine)
+            # default_users_if_db_empty(SessionLocal)
+            with SessionLocal.begin() as session:
+                default_users_if_db_empty(session)
             _tables_initialized = True
 
 

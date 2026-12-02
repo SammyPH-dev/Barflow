@@ -21,10 +21,10 @@ API_PREFIX = '/api/v1'
 SERVICES = {
     'login': os.getenv('LOGIN_SERVICE_URL', 'http://127.0.0.1:8001'),
     'inventory': os.getenv('INVENTORY_SERVICE_URL', 'http://127.0.0.1:8002'),
-    'orders': 'http://127.0.0.1:8003',
-    'recipes': 'http://127.0.0.1:8004',
-    'recommendations': 'http://127.0.0.1:8005',
-    'discounts': 'http://127.0.0.1:8006',
+    'orders': os.getenv('ORDERS_SERVICE_URL', 'http://127.0.0.1:8003'),
+    'recipes': os.getenv('RECIPES_SERVICE_URL', 'http://127.0.0.1:8004'),
+    'recommendations': os.getenv('RECOMMENDATIONS_SERVICE_URL', 'http://127.0.0.1:8005'),
+    'discounts': os.getenv('DISCOUNT_SERVICE_URL', 'http://127.0.0.1:8006'),
 }
 
 # Routes that do not need a token, as (method, path). Every other route needs one.
