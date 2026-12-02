@@ -1,9 +1,11 @@
 from datetime import date, timedelta
 from logging import raiseExceptions
-
+import os
+from . import recipe_client
 from .schemas import (Recommendations, ExpiringDrink, PopularDrink, RecipeSalesCount)
 from src.services.recommender.inventory_client import get_inventory_stock
 from .schemas import Stock, Recipe
+
 
 sample_recipes = [{  # Simulate a recipe-service lookup until its endpoint is ready.
     "recipe_id": 1,
@@ -38,13 +40,7 @@ sample_recipes = [{  # Simulate a recipe-service lookup until its endpoint is re
         {"ingredient_id": 2, "quantity": "50.000", "unit": "ml"},
         {"ingredient_id": 13, "quantity": "150.000", "unit": "ml"},
     ],
-},{
-    "recipe_id": 5,
-    "name": "Breuvage test — expiration demain",
-    "ingredient_ids": [
-        {"ingredient_id": 26, "quantity": "100.000", "unit": "ml"},
-    ],
-},
+}
 ]
 
 async def get_recipe_sales_counts() -> list[RecipeSalesCount]:
@@ -58,30 +54,42 @@ async def get_recipe_sales_counts() -> list[RecipeSalesCount]:
     ]
 
 
-async def get_recommendations() -> Recommendations:
+async def get_recommendations(
+    authorization: str,
+) -> Recommendations:
     """Calculate both lists using one inventory response."""
 
     stocks = await get_inventory_stock(
-        "http://localhost:8002", 1, "employee"
+        gateway_url=os.getenv("GATEWAY_URL", "http://localhost:8000"),
+        authorization=authorization,
     )
 
-    expiring_drinks = await get_expiring_recipe_recommendations(stocks)
-    popular_drinks = await get_popular_drink_recommendations(stocks)
+    expiring_drinks = await get_expiring_recipe_recommendations(
+        stocks,
+        authorization=authorization,
+    )
+
+    popular_drinks = await get_popular_drink_recommendations(
+        stocks,
+        authorization=authorization,
+    )
 
     return Recommendations(
         expiring_drinks=expiring_drinks,
         popular_drinks=popular_drinks,
     )
 
-async def get_expiring_stocks() -> list[Stock]:
-    """This function returns a list of expiring stocks"""
+async def get_expiring_stocks(
+    authorization: str,
+) -> list[Stock]:
+    """Retrieve stock through the gateway and filter approaching expiry."""
 
-    # Get the list of stock without any filtering
-    data = await get_inventory_stock("http://localhost:8002", 1, "EMPLOYEE")
-    #get filtered result
-    expiring_stocks = _filter_expiring_stocks(data, 7)
+    stocks = await get_inventory_stock(
+        gateway_url=os.getenv("GATEWAY_URL", "http://localhost:8000"),
+        authorization=authorization,
+    )
 
-    return expiring_stocks
+    return _filter_expiring_stocks(stocks, 7)
 
 # Helper method to filter
 def _filter_expiring_stocks(
@@ -178,6 +186,8 @@ def get_available_expiring_recipes(
 
 async def get_expiring_recipe_recommendations(
     stocks: list[Stock] | None = None,
+    *,
+    authorization: str,
 ) -> list[ExpiringDrink]:
     """Find available recipes using ingredients approaching expiry."""
 
@@ -196,7 +206,11 @@ async def get_expiring_recipe_recommendations(
     ]
 
     # Find  recipes containing those ingredients.
-    matching_recipes = await get_recipes_containing(ingredient_ids)
+    matching_recipes = await recipe_client.get_recipes_containing(
+        gateway_url=os.getenv("GATEWAY_URL", "http://localhost:8000"),
+        authorization=authorization,
+        ingredient_ids=ingredient_ids,
+    )
 
     # Keep recipes that have enough ingredients.
     available_recipes = get_available_expiring_recipes(
@@ -287,6 +301,8 @@ async def get_recipes_by_ids(
 
 async def get_popular_drink_recommendations(
     stocks: list[Stock] | None = None,
+    *,
+    authorization: str,
 ) -> list[PopularDrink]:
     """Rank available drinks by servings sold, highest first."""
 
@@ -296,12 +312,17 @@ async def get_popular_drink_recommendations(
         sales.recipe_id
         for sales in sales_counts
     ]
-    recipes = await get_recipes_by_ids(recipe_ids)
+    recipes = await recipe_client.get_recipes_by_ids(
+        gateway_url=os.getenv("GATEWAY_URL", "http://localhost:8000"),
+        authorization=authorization,
+        recipe_ids=recipe_ids,
+    )
 
     # Use all usable inventory to check recipe availability.
     if stocks is None:
         stocks = await get_inventory_stock(
-            "http://localhost:8002", 1, "EMPLOYEE"
+            gateway_url=os.getenv("GATEWAY_URL", "http://localhost:8000"),
+            authorization=authorization,
         )
 
     recommendations: list[PopularDrink] = []
