@@ -4,12 +4,12 @@ import lime from "../assets/lime.png"
 import olive from "../assets/olives.png"
 import grapefruit from "../assets/grapefruit.png"
 import coconut_milk from "../assets/coconut_milk.png"
-import cherrys from "../assets/cherrys.svg"
+import cherry from "../assets/cherrys.svg"
 import lemon from "../assets/lemon.svg"
-import creme from "../assets/creme.svg"
+import cream from "../assets/creme.svg"
 import sugar from "../assets/sugar.svg"
-import mint from "../assets/mint.svg"
-import orange from "../assets/orange.svg"
+import fresh_mint from "../assets/fresh_mint.svg"
+import orange from "../assets/oranges.svg"
 import fizzy_water from "../assets/fizzy_water.svg"
 import tonic_water from "../assets/tonic_water.svg"
 import gin from "../assets/gin.svg"
@@ -19,13 +19,13 @@ import lemon_juice from "../assets/lemon_juice.svg"
 import lime_juice from "../assets/lime_juice.svg"
 import milk from "../assets/milk.svg"
 import salt from "../assets/salt.svg"
-import maple_syrup from "../assets/maple_syrup.svg"
+import maple_syrup from "../assets/mapple_syrup.svg"
 import simple_syrup from "../assets/simple_syrup.svg"
 import tequila from "../assets/tequila.svg"
 import triple_sec from "../assets/triple_sec.svg"
 import vermouth from "../assets/vermouth.svg"
 import vodka from "../assets/vodka.svg"
-import whiskey from "../assets/whiskey.svg"
+import whisky from "../assets/whisky.svg"
 
 
 
@@ -38,10 +38,10 @@ const imagesByName: Record<string, string> = {
     "Olive": olive,
     "Grapefruit": grapefruit,
     "Milk": milk,
-    "Maple Syrup": maple_syrup,
-    "Simple Syrup": simple_syrup,
+    "Maple syrup": maple_syrup,
+    "Simple syrup": simple_syrup,
     "Sugar": sugar,
-    "Mint": mint,
+    "Fresh mint": fresh_mint,
     "Orange": orange,
     "Fizzy water": fizzy_water,
     "Tonic water": tonic_water,
@@ -56,11 +56,11 @@ const imagesByName: Record<string, string> = {
     "Triple sec": triple_sec,
     "Vermouth": vermouth,
     "Vodka": vodka,
-    "Whiskey": whiskey,
+    "Whisky": whisky,
     "Coconut milk": coconut_milk,
-    "Cherrys": cherrys,
+    "Cherry": cherry,
     "Lemon": lemon,
-    "Creme": creme
+    "Cream": cream
 }
 
 export function getIngredientImage(name: string): string | undefined {
