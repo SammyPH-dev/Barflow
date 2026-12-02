@@ -19,6 +19,7 @@ export type ExpiringDrink = {
   recipe_id: number;
   name: string;
   reason: string;
+  image_url: string | null;
 };
 
 // One recommendation based on sales.
@@ -26,6 +27,7 @@ export type PopularDrink = {
   recipe_id: number;
   name: string;
   quantity_ordered: number | null;
+  image_url: string | null;
 };
 
 // The complete response from GET /api/v1/recommendations/drinks.

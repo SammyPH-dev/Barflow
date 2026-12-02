@@ -7,33 +7,27 @@ The module calls the inventory service's  /stock endpoint by making it run on it
 in order to be capable of calling the inventory service without making it a monolithic app.
 """
 async def get_inventory_stock(
-        base_url: str,
-        user_id: int,
-        user_role: str
+    gateway_url: str,
+    authorization: str,
 ) -> list[Stock]:
-    """Request available stock from the inventory service"""
+    """Retrieve usable stock through the gateway using the caller's token."""
 
-    # Headers necessary for the endpoint. Usually given by the gateway
-    headers = {
-        "X-User-Id": str(user_id),
-        "X-User-Role": user_role
-    }
-
-    # Open the http Client and automatically closes after being done with the operation
     async with httpx.AsyncClient(
-        base_url=base_url,
+        base_url=gateway_url,
         timeout=10,
     ) as client:
         response = await client.get(
-            url="/api/v1/inventory/stock",
-            headers=headers
+            "/api/v1/inventory/stock",
+            headers={"Authorization": authorization},
         )
 
         response.raise_for_status()
 
         data = response.json()
 
-        # Validate each inventory entry and convert it into a Stock object.
-        return [Stock.model_validate(item) for item in data["stock"]]
+        return [
+            Stock.model_validate(item)
+            for item in data["stock"]
+        ]
 
 

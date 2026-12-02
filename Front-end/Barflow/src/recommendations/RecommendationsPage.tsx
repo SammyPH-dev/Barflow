@@ -8,6 +8,7 @@ import type { CartItem } from "../components/OrderCart";
 import Sidebar from "../navigation/Sidebar";
 import type { PageProps } from "../navigation/pageProps";
 import "./RecommendationsPage.css";
+import {getDrinkImage} from "./DrinkImages";
 import margaritaImage from "../assets/margarita.png";
 import negroniImage from "../assets/negroni.png";
 
@@ -78,6 +79,7 @@ export default function RecommendationsPage({ activePage, onNavigate, accessToke
             <DrinkCard
               key={drink.recipe_id}
               name={drink.name}
+              imageUrl={getDrinkImage(drink.image_url)}
               description={drink.reason}
             />
           ))}     
@@ -90,6 +92,7 @@ export default function RecommendationsPage({ activePage, onNavigate, accessToke
             <DrinkCard
               key={drink.recipe_id}
               name={drink.name}
+              imageUrl={getDrinkImage(drink.image_url)}
               description={
                 drink.quantity_ordered === null
                   ? "Sales quantity unavailable"
