@@ -10,7 +10,8 @@ Version: 1.0
 
 import os
 from importlib import import_module
-
+from dotenv import load_dotenv
+load_dotenv()
 # Public prefix of every route: /api/v1/<service>/...
 # Every service uses the same prefix, so the gateway forwards the path unchanged.
 API_PREFIX = '/api/v1'
@@ -60,6 +61,7 @@ def get_jwt_secret():
     Raises:
         RuntimeError: If the secret is missing or shorter than 32 characters.
     """
+
     if len(JWT_SECRET_KEY) < JWT_SECRET_MIN_LENGTH:
         raise RuntimeError(
             'JWT_SECRET_KEY must be configured in the environment or '

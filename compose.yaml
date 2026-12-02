@@ -49,7 +49,4 @@ services:
       - "8001"
     environment:
       JWT_SECRET_KEY: "${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in the root .env file}"
-    ports:
-      - "8001:8001"
-
 
