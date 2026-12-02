@@ -24,13 +24,16 @@ import time
 from contextlib import asynccontextmanager
 
 import httpx
+import uvicorn
+from dotenv import load_dotenv
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 
-from . import config
-from .auth import AuthError, read_user
-from .errors import json_error
-from .proxy import forward
-
+from src.gateway import config
+from src.gateway.auth import AuthError, read_user
+from src.gateway.errors import json_error
+from src.gateway.proxy import forward
+load_dotenv()
 # console output to keep track of what the Gateway is doing
 # logger contains: method, path, status and duration
 # Never includes the token, the body or the query string (no personal data in the logs)
@@ -66,6 +69,13 @@ async def lifespan(app):
 
 
 app = FastAPI(title='Barflow API Gateway', lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=['http://localhost:5173', 'http://127.0.0.1:5173'],
+    allow_methods=METHODS,
+    allow_headers=['Authorization', 'Content-Type', 'Accept'],
+)
+
 
 
 @app.get('/')
@@ -139,3 +149,6 @@ async def handle_request(path, request):
     # headers: only the headers the gateway chose, including x-user-id and x-user-role from the token
     # body: the client's JSON, unchanged, so the service receives the same data
     return await forward(request.app.state.client, service, request.method, url, headers, body) # asynchronous
+
+if __name__ == "__main__":
+    uvicorn.run(app, host="0.0.0.0", port=8000)

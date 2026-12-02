@@ -16,7 +16,31 @@ export default function App() {
   const [accessToken, setAccessToken] = useState<string | null>(null)
   const isConnected = accessToken !== null
   const [page, setPage] = useState<SidebarPage>('Sales')
-  const [username, setUsername] = useState('Alex L.')
+  const [username, setUsername] = useState('')
+  const [connectedUsername, setConnectedUsername] = useState('')
+
+// this function handles the connection of the user
+// it takes the access token and the username as parameters
+// it sets the access token and the connected username in the state
+// it will be called when the user successfully logs in
+// it will be passed as a prop to the LoginCard component
+
+  function handleConnect(accessToken: string, name: string) {
+    setAccessToken(accessToken)
+    setConnectedUsername(name)
+  }
+
+// this function handles the disconnection of the user
+// it sets the access token and the connected username to null and empty string respectively
+// it will be called when the user clicks on the disconnect button in the header
+// it will be passed as a prop to the Header component
+
+  function handleDisconnect() {
+    setAccessToken(null)
+    setConnectedUsername('')
+    setUsername('')
+    setPage('Sales')
+  }
 
 
   // Picks the page to show. Every page gets the current page and the function to change it,
@@ -36,11 +60,21 @@ export default function App() {
     }
   }
 
+  // this const determines the header label based on the connection status and the current page
+  // if the user is not connected, it shows 'Login'
+  // the header takes the page as a prop and displays it in the header
+  // the header also takes the isConnected, username and onDisconnect as props and displays the username and a disconnect button if the user is connected
+
   const headerLabel = !isConnected ? 'Login' : page === 'Sales' ? 'Recommendations' : page
 
   return (
     <div className="app-shell">
-      <Header page={headerLabel} />
+      <Header
+        page={headerLabel}
+        isConnected={isConnected}
+        username={connectedUsername}
+        onDisconnect={handleDisconnect}
+      />
       {isConnected ? (
         renderPage()
       ) : (
@@ -49,7 +83,7 @@ export default function App() {
           <LoginCard 
             username={username}
             onUsernameChange={setUsername}
-            onConnect={setAccessToken} 
+            onConnect={handleConnect}
           />
         </main>
       )}

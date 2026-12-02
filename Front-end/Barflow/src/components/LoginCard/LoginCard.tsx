@@ -5,7 +5,7 @@ import './LoginCard.css'
 type LoginCardProps = {
   username: string
   onUsernameChange: (newUsername: string) => void
-  onConnect: (accessToken: string) => void
+  onConnect: (accessToken: string, username: string) => void
 }
 
 export default function LoginCard({ 
@@ -22,7 +22,7 @@ export default function LoginCard({
 
     try{
       const result = await login(username, password)
-      onConnect(result.access_token)
+      onConnect(result.access_token, result.name)
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Login failed')
     }
@@ -78,9 +78,9 @@ export default function LoginCard({
         
       </form>
 
-      <p className="login-card__help">
+      {/* <p className="login-card__help">
         Forgot your password? <a href="mailto:responsable@barflow.fr">Click here to reset it</a>
-      </p>
+      </p> */}
     </section>
   )
 }

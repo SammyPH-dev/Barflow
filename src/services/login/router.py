@@ -6,8 +6,10 @@ FastAPI routes and authentication dependencies for the login service."""
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import InvalidTokenError
+from sqlalchemy.orm import Session
 
-from .repository import mock_database
+from .db_connection import get_db
+from .repository import SqlAlchemyDatabase
 from .schemas import (
     CurrentUserResponse,
     LoginRequest,
@@ -22,7 +24,14 @@ router = APIRouter(prefix="/api/v1/login", tags=["login"])
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
-def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme)):
+def get_database(session: Session = Depends(get_db)) -> SqlAlchemyDatabase:
+    return SqlAlchemyDatabase(session)
+
+
+def get_current_user(
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+    database: SqlAlchemyDatabase = Depends(get_database),
+):
     """Resolve and validate the current user from a bearer access token.
 
     Args:
@@ -53,7 +62,7 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(bearer_
     user_id = payload.get("sub")
     user = None
     if isinstance(user_id, str) and user_id.isdigit():
-        user = mock_database.get_by_id(int(user_id))
+        user = database.get_by_id(int(user_id))
     if user is None or payload.get("role") != user._role.value:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -64,7 +73,10 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(bearer_
 
 
 @router.post("", response_model=LoginResponse)
-def login_route(request: LoginRequest):
+def login_route(
+    request: LoginRequest,
+    database: SqlAlchemyDatabase = Depends(get_database),
+):
     """Authenticate credentials and return an access token.
 
     Args:
@@ -77,7 +89,7 @@ def login_route(request: LoginRequest):
         HTTPException: 401 if the credentials are invalid.
     """
     try:
-        user = login(request.email, request.password)
+        user = login(request.email, request.password, database)
     except InvalidCredentials as error:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -88,6 +100,7 @@ def login_route(request: LoginRequest):
         authenticated=True,
         id=user._id,
         email=user._email,
+        username=user._username,
         name=f"{user._name} {user._lastname}",
         role=user._role.value,
         access_token=create_access_token(user),
@@ -95,13 +108,13 @@ def login_route(request: LoginRequest):
 
 
 @router.get("/recent-users", response_model=RecentUsersResponse)
-def recent_users_route():
+def recent_users_route(database: SqlAlchemyDatabase = Depends(get_database)):
     """Return the users with the most recent successful logins.
 
     Returns:
         A RecentUsersResponse containing up to four recent users.
     """
-    return get_recent_users()
+    return get_recent_users(database)
 
 
 @router.get("/me", response_model=CurrentUserResponse)

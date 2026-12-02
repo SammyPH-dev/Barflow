@@ -1,14 +1,48 @@
 """
-bruno
-
-mockdb for Barflow login testing.
-
-This module provides the mockdb used by the login service and seeds it
-with sample managers and employees. It is intended for development and testing
-rather than persistent production storage.
+Repository implementations for login users.
 """
 
-from src.services.login.models import Employee, Manager
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from src.services.login.models import Role, User
+
+
+class SqlAlchemyDatabase:
+    """Persist and query users using the request's SQLAlchemy session."""
+
+    def __init__(self, session: Session):
+        self.session = session
+
+    def add_user(self, user: User) -> None:
+        self.session.add(user)
+        self.session.commit()
+        self.session.refresh(user)
+
+    def get_by_email(self, email: str) -> User | None:
+        statement = select(User).where(
+            func.lower(User._email) == email.strip().casefold()
+        )
+        return self.session.scalar(statement)
+
+    def get_by_id(self, user_id: int) -> User | None:
+        return self.session.get(User, user_id)
+
+    def save(self, user: User) -> None:
+        self.session.add(user)
+        self.session.commit()
+
+    def get_recent_users(self, limit: int) -> list[User]:
+        if limit < 0:
+            raise ValueError("Limit must not be negative.")
+
+        statement = (
+            select(User)
+            .where(User._last_connected_at.is_not(None))
+            .order_by(User._last_connected_at.desc())
+            .limit(limit)
+        )
+        return list(self.session.scalars(statement))
 
 
 class MockDatabase:
@@ -54,14 +88,14 @@ class MockDatabase:
         )[:limit]
 
 
-def create_user(user_class, username, name, lastname, password, emp_number, email):
-    """Build a Manager or an Employee with a hashed password."""
-    user = user_class(
+def create_user(role, username, name, lastname, password, emp_number, email):
+    user = User(
         _username=username,
         _name=name,
         _lastname=lastname,
         _emp_number=emp_number,
         _email=email,
+        role=role,
     )
     user.set_password(password)
     return user
@@ -69,7 +103,27 @@ def create_user(user_class, username, name, lastname, password, emp_number, emai
 
 mock_database = MockDatabase()
 
-mock_database.add_user(create_user(Manager, "Sam P.-H.", "Sammy", "Panthaleon-Hernandez", "1234", "MGR001", "sammy@barflow.com"))
-mock_database.add_user(create_user(Employee, "Bruno M.", "Bruno", "Mcnicoll", "1234", "EMP001", "bruno@barflow.com"))
-mock_database.add_user(create_user(Employee, "Zac B.-C.", "Zacchary", "Bedard-Chenier", "1234", "EMP002", "Zacchary@barflow.com"))
-mock_database.add_user(create_user(Employee, "Jason B.", "Jason", "Bussiere", "1234", "EMP003", "jason@barflow.com"))
+mock_database.add_user(
+    create_user(
+        Role.MANAGER, "Sam P.-H.", "Sammy", "Panthaleon-Hernandez",
+        "1234", "MGR001", "sammy@barflow.com",
+    )
+)
+mock_database.add_user(
+    create_user(
+        Role.EMPLOYEE, "Bruno M.", "Bruno", "Mcnicoll",
+        "1234", "EMP001", "bruno@barflow.com",
+    )
+)
+mock_database.add_user(
+    create_user(
+        Role.EMPLOYEE, "Zac B.-C.", "Zacchary", "Bedard-Chenier",
+        "1234", "EMP002", "Zacchary@barflow.com",
+    )
+)
+mock_database.add_user(
+    create_user(
+        Role.EMPLOYEE, "Jason B.", "Jason", "Bussiere",
+        "1234", "EMP003", "jason@barflow.com",
+    )
+)
