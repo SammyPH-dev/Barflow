@@ -11,17 +11,19 @@ export type Recipe = {
     discountCents: number // 0 = no discount
 }
 
-// What GET /ingredients returns for one ingredient.
+// What GET /api/v1/inventory/ingredients returns for one ingredient.
+// Quantities and money are strings like "750.000" and "28.00", never floats.
 export type Ingredient = {
     id: number
     name: string
     mesure_unit: MesureUnit
     reorder_threshold: number
     shelf_life_days: number | null // null = never expires
+    package_size: string // one package sold by the supplier, in mesure_unit (ex: "750.000" ml)
+    package_price: string // price of one package (ex: "28.00")
 }
 
-// What GET /stock returns for one ingredient (used when the real data is connected).
-// Quantities are strings like "750.000", not numbers.
+// What GET /api/v1/inventory/stock returns for one ingredient.
 export type StockLevel = {
     ingredient_id: number
     name: string
@@ -40,16 +42,15 @@ export type InventoryItem = Ingredient & {
     imageUrl?: string // front end only: the inventory service has no images
 }
 
-// What the supplier sells for one ingredient: a package (ex: a 750 ml bottle) and its price.
-export type SupplierProduct = {
-    packageSize: number // in the unit of the ingredient (ml, g or unit)
-    priceCents: number // price of one package, in cents
-}
-
 // One ingredient added to the supplier order being prepared (Reorder stock tab).
 // quantity = number of packages (ex: 2 bottles of 750 ml).
 export type OrderLine = {
     item: InventoryItem
-    product: SupplierProduct
     quantity: number
+}
+
+// What POST /api/v1/inventory/supplier-orders returns (only the fields the page uses).
+export type PlacedSupplierOrder = {
+    id: number
+    total: string // ex: "56.00"
 }

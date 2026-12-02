@@ -36,3 +36,4 @@ class Discount(Base):
         nullable=False,
     )
 
+#

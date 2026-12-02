@@ -18,7 +18,7 @@ from ..database_connection import get_session
 from ..permissions import manager_required
 from ..schemas.supplier_order import SupplierOrderDbSchema
 from ..services import supplier_order_service
-from .router_utils import date_json, error_response, money_json, quantity_json
+from .router_utils import date_json, error_response, money_json, quantity_json, unit_price_json
 
 router = APIRouter(tags=['restock'])
 
@@ -31,7 +31,7 @@ def lines_json(order):
             'ingredient_id': line._ingredient_id,
             'lot_stock_id': line._lot_stock_id,
             'quantity': quantity_json(line._quantity),
-            'unit_price': money_json(line._unit_price)
+            'unit_price': unit_price_json(line._unit_price)
         }
         for line in order._lines
     ]
@@ -61,8 +61,10 @@ def create_supplier_order(data: SupplierOrderDbSchema,
 
     Args:
         None. The order is obtained from the JSON request body containing:
-            - lines (list, at least one, no maximum): Each ingredient_id (int),
-              quantity (decimal) and unit_price (decimal).
+            - lines (list, at least one, no maximum): Each ingredient_id (int) and
+              packages (int > 0, number of packages ordered).
+        The quantity of each lot (packages x package_size) and the prices come from the ingredient,
+        never from the client. The unit_price of each line is the price of 1 ml / g / unit (6 decimals).
         The Manager placing the order is taken from the request, not from the body.
 
     Returns:

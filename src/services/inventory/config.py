@@ -19,10 +19,5 @@ EMPLOYEE_ROLE = 'employee'
 MANAGER_ROLE = 'manager'
 ROLES = (EMPLOYEE_ROLE, MANAGER_ROLE)
 
-# Name of the environment variable that holds the database URL
-# (only the name is here: the URL contains the password, so it is never written in the code)
-DATABASE_URL_VARIABLE = 'DATABASE_URL'
-
-# Port expected by the gateway (INVENTORY_SERVICE_URL), used in the run command:
-#     uvicorn services.inventory.main:app --port 8002
+# Port expected by the gateway (INVENTORY_SERVICE_URL), used by main.py to start the service
 PORT = 8002

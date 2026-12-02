@@ -10,20 +10,23 @@ Version: 1.0
 
 import os
 from importlib import import_module
-
+from dotenv import load_dotenv
+load_dotenv()
 # Public prefix of every route: /api/v1/<service>/...
 # Every service uses the same prefix, so the gateway forwards the path unchanged.
 API_PREFIX = '/api/v1'
+
+PORT = 8000
 
 # Address of each service, found by the <service> part of the URL.
 # Ports: the gateway is on 8000, the services on the next ports.
 SERVICES = {
     'login': os.getenv('LOGIN_SERVICE_URL', 'http://127.0.0.1:8001'),
     'inventory': os.getenv('INVENTORY_SERVICE_URL', 'http://127.0.0.1:8002'),
-    'orders': 'http://127.0.0.1:8003',
-    'recipes': 'http://127.0.0.1:8004',
-    'recommendations': 'http://127.0.0.1:8005',
-    'discounts': 'http://127.0.0.1:8006',
+    'orders': os.getenv('ORDERS_SERVICE_URL', 'http://127.0.0.1:8003'),
+    'recipes': os.getenv('RECIPES_SERVICE_URL', 'http://127.0.0.1:8004'),
+    'recommendations': os.getenv('RECOMMENDATIONS_SERVICE_URL', 'http://127.0.0.1:8005'),
+    'discounts': os.getenv('DISCOUNT_SERVICE_URL', 'http://127.0.0.1:8006'),
 }
 
 # Routes that do not need a token, as (method, path). Every other route needs one.
@@ -60,6 +63,7 @@ def get_jwt_secret():
     Raises:
         RuntimeError: If the secret is missing or shorter than 32 characters.
     """
+
     if len(JWT_SECRET_KEY) < JWT_SECRET_MIN_LENGTH:
         raise RuntimeError(
             'JWT_SECRET_KEY must be configured in the environment or '

@@ -10,7 +10,7 @@ All routes start with `/api/v1/inventory`. All bodies and responses are JSON.
 
 **Formats:**
 - Quantities are strings with 3 decimals (`"750.000"`), in the unit of the ingredient (`ml`, `g` or `unit`).
-- Money is a string with 2 decimals (`"28.50"`).
+- Money is a string with 2 decimals (`"28.50"`), except `unit_price` on supplier order lines: 6 decimals (`"0.018667"`, price of 1 ml / g / unit).
 - Dates are `YYYY-MM-DD`, date-times are (`2026-11-22T14:03:00`).
 
 **Errors:**
@@ -29,22 +29,24 @@ All routes start with `/api/v1/inventory`. All bodies and responses are JSON.
 
 ### `GET /ingredients` (any user)
 Lists every ingredient, sorted by name.
-- **Output `200`:** `{"ingredients": [{"id", "name", "mesure_unit", "reorder_threshold", "shelf_life_days"}]}`
+- **Output `200`:** `{"ingredients": [{"id", "name", "mesure_unit", "reorder_threshold", "shelf_life_days", "package_size", "package_price"}]}`
   - `shelf_life_days` is `null` when the ingredient never expires.
+  - `package_size` / `package_price`: what the supplier sells (ex: `"750.000"` ml for `"28.00"`). Supplier orders are made of whole packages.
 
 ### `POST /ingredients` (Manager)
 Creates an ingredient.
-- **Input:** `{"name", "mesure_unit", "reorder_threshold"?, "shelf_life_days"?}`
+- **Input:** `{"name", "mesure_unit", "reorder_threshold"?, "shelf_life_days"?, "package_size", "package_price"}`
   - `name`: unique, 1 to 100 characters, not blank.
   - `mesure_unit`: `ml`, `g` or `unit`.
   - `reorder_threshold`: whole number ≥ 0, default `0` (no alert).
   - `shelf_life_days`: whole number ≥ 1, absent = never expires.
+  - `package_size`: > 0, up to 3 decimals, in `mesure_unit`. `package_price`: > 0, up to 2 decimals.
 - **Output `201`:** the created ingredient (same fields as the list).
 - **Errors:** `409` name already used.
 
 ### `PATCH /ingredients/{ingredient_id}` (Manager)
 Updates an ingredient. Only the fields sent are changed.
-- **Input:** any of `name`, `mesure_unit`, `reorder_threshold`, `shelf_life_days`.
+- **Input:** any of `name`, `mesure_unit`, `reorder_threshold`, `shelf_life_days`, `package_size`, `package_price`.
   - `shelf_life_days: null` means the ingredient now never expires. `null` is refused for the other fields.
 - **Output `200`:** the updated ingredient.
 - **Errors:** `400` no field sent, `404` unknown ingredient, `409` name already used or `null` field.
@@ -108,8 +110,10 @@ Manual change of one lot: a loss (breakage, spoilage, spill) or a correction aft
 
 ### `POST /supplier-orders` (Manager)
 Places a supplier order. It is received immediately: each line becomes its own lot, and the stock goes up right away. The expiry date of each lot is the order day + the shelf life of its ingredient.
-- **Input:** `{"lines": [{"ingredient_id", "quantity", "unit_price"}]}`
-  - At least one line, no maximum. `quantity` > 0, `unit_price` ≥ 0.
+- **Input:** `{"lines": [{"ingredient_id", "packages"}]}`
+  - At least one line, no maximum. `packages`: whole number > 0.
+  - The prices are never sent by the client: they come from the ingredient. Each lot receives `packages × package_size`,
+    the `unit_price` of the line is `package_price ÷ package_size` (6 decimals), and the `total` is the sum of `packages × package_price`.
 - **Output `201`:** `{"id", "placed_by", "order_date", "status", "total", "lines": [{"id", "ingredient_id", "lot_stock_id", "quantity", "unit_price"}]}`
   - `status` is always `RECEIVED`. `lines` are sorted by ingredient name.
 - **Errors:** `404` unknown ingredient (nothing is saved).

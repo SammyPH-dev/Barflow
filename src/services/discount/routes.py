@@ -50,3 +50,4 @@ async def delete_discount(discount_id: int, db:Session=Depends(get_db)):
         raise HTTPException(status_code=404, detail="Discount not found")
     return deleted
 
+#

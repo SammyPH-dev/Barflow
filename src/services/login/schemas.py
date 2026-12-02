@@ -34,6 +34,7 @@ class LoginResponse(BaseModel):
     authenticated: bool
     id: int
     email: str
+    username: str
     name: str
     role: str
     access_token: str

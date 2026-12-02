@@ -9,8 +9,10 @@ PyMySQL
 # data validation
 pydantic==2.14.3
 
+# reads the DATABASE_URL from the .env file
+python-dotenv
+
 # only needed to run the tests (FastAPI TestClient)
 # to remove later
 httpx2==2.16.2
-python-dotenv
 
