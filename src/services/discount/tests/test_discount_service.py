@@ -13,7 +13,7 @@ from services.discount.model import Discount
 from services.discount.schema import DiscountCreate, DiscountUpdate
 from services.discount.service import DiscountService
 
-
+#
 @pytest.fixture
 def session_factory():
     engine = create_engine(
