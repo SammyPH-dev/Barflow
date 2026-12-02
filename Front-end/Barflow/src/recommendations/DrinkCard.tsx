@@ -11,6 +11,7 @@ export default function DrinkCard({
   description,
   imageUrl,
   price,
+  onAdd,
 }: DrinkCardProps) {
   const [isSelected, setIsSelected] = useState(false);
 
@@ -36,12 +37,25 @@ export default function DrinkCard({
       <p>{description}</p>
 
       {price !== undefined && <p>{price} $</p>}
+      {/* Show the add button only when the parent provides an onAdd function. */}
+      <div className="drink-card-actions">
+        {imageUrl && (
+          <button type="button" onClick={openDetails}>
+            View details
+          </button>
+        )}
 
-      {imageUrl && (
-        <button type="button" onClick={openDetails}>
-          View details
-        </button>
-      )}
+        {onAdd && (
+          <button
+            className="drink-card-add"
+            type="button"
+            onClick={onAdd}
+            aria-label={`Add ${name} to the order`}
+          >
+            +
+          </button>
+        )}
+      </div>
       {isSelected && imageUrl && (
         <DrinkDetails
           name={name}

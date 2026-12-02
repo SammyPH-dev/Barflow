@@ -225,6 +225,7 @@ def _build_expiring_drink(
         name=recipe.name,
         reason=reason,
         image_url=recipe.image_url,
+        base_price=recipe.base_price,
     )
 
 async def get_popular_drink_recommendations(
@@ -270,6 +271,7 @@ async def get_popular_drink_recommendations(
                             name=recipe.name,
                             quantity_ordered=sales.quantity_ordered,
                             image_url=recipe.image_url,
+                            base_price=recipe.base_price,
                         )
                     )
 

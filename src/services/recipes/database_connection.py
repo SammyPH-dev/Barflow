@@ -5,6 +5,8 @@ from collections.abc import Generator
 from sqlalchemy.orm import Session
 from src.services.recipes.models import Base
 from dotenv import load_dotenv
+from .default_recipes import default_recipes_if_db_empty
+
 load_dotenv()
 """
 EXAMPLE FOR THIS MODULE:
@@ -34,6 +36,14 @@ def get_session() -> Generator[Session, None, None]:
         yield session
 
 def create_tables() -> None:
-    """Create any missing tables defined by the recipe service."""
+    """Create missing tables and populate an empty recipe catalog."""
 
-    Base.metadata.create_all(bind=get_engine())
+    engine = get_engine()
+
+    # Create the tables before checking whether they contain recipes.
+    Base.metadata.create_all(bind=engine)
+
+    # Save all default recipes and their ingredients together.
+    with Session(engine) as session:
+        default_recipes_if_db_empty(session)
+        session.commit()

@@ -37,6 +37,7 @@ class Recipe(BaseModel):
     name: str
     ingredient_ids: list[RecipeIngredient]
     image_url: str | None = None
+    base_price: Decimal = Field(ge=0)
 
 
 class PopularDrink(BaseModel):
@@ -46,6 +47,7 @@ class PopularDrink(BaseModel):
     name: str
     quantity_ordered: int | None = Field(default=None, ge=0)
     image_url: str | None = None
+    base_price: Decimal = Field(ge=0)
 
 
 class ExpiringDrink(BaseModel):
@@ -55,6 +57,7 @@ class ExpiringDrink(BaseModel):
     name: str
     reason: str
     image_url: str | None = None
+    base_price: Decimal = Field(ge=0)
 
 
 class Recommendations(BaseModel):

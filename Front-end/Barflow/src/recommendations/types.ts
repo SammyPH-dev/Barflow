@@ -4,6 +4,7 @@ export type DrinkCardProps = {
   description: string;
   imageUrl?: string;
   price?: number;
+  onAdd?: () => void;
 };
 
 // Props for when clicking on a card (the popup)
@@ -20,6 +21,7 @@ export type ExpiringDrink = {
   name: string;
   reason: string;
   image_url: string | null;
+  base_price: string;
 };
 
 // One recommendation based on sales.
@@ -28,6 +30,7 @@ export type PopularDrink = {
   name: string;
   quantity_ordered: number | null;
   image_url: string | null;
+  base_price: string;
 };
 
 // The complete response from GET /api/v1/recommendations/drinks.
