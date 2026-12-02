@@ -77,6 +77,16 @@ app.add_middleware(
 )
 
 
+# The browser runs the front end on another port (Vite: 5173), so it refuses the gateway's answers
+# unless the gateway allows that address. Only the gateway needs this: the services are never called
+# by the browser, and must not be (they trust the X-User-* headers without checking a token).
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=['http://localhost:5173', 'http://127.0.0.1:5173'],
+    allow_methods=METHODS,
+    allow_headers=['Content-Type', 'Authorization'],
+)
+
 
 @app.get('/')
 async def root():

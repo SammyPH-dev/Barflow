@@ -17,6 +17,22 @@ export function formatMoney(cents: number): string {
     return `${sign}${dollars}.${rest} $`
 }
 
+// Money sent by the inventory service as text with more than 2 decimals (ex: unit_price "0.018667")
+// "0.018667" -> 2 cents (rounded half up). Read digit by digit from the text to avoid float rounding errors
+export function decimalToCents(value: string): number {
+    const negative = value.trim().startsWith("-")
+    const [whole, fraction = ""] = value.trim().replace("-", "").split(".")
+    const digits = fraction.padEnd(3, "0")
+    let cents = Number(whole || "0") * 100 + Number(digits.slice(0, 2))
+    if (Number(digits[2]) >= 5) cents += 1 // third decimal decides the rounding
+    return negative ? -cents : cents
+}
+
+// "0.018667" -> "0.02 $": the front end always shows 2 decimals, even if the service sends more
+export function formatDecimalMoney(value: string): string {
+    return formatMoney(decimalToCents(value))
+}
+
 // "2026-12-30" -> "Dec 30, 2026"
 export function formatDate(value: string): string {
     const [year, month, day] = value.split("-").map(Number)

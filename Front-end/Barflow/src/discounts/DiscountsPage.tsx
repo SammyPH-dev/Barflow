@@ -1,8 +1,8 @@
 import Sidebar from "../navigation/Sidebar";
-import type { SidebarProps } from "../navigation/Sidebar";
+import type { PageProps } from "../navigation/pageProps";
 import "./DiscountsPage.css";
 
-export default function DiscountsPage({ activePage, onNavigate }: SidebarProps) {
+export default function DiscountsPage({ activePage, onNavigate }: PageProps) {
     return (
         <div className="discounts-layout">
             <Sidebar activePage={activePage} onNavigate={onNavigate} />

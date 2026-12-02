@@ -6,7 +6,7 @@ import DrinkCard from "./DrinkCard";
 import { OrderCart } from "../components/OrderCart";
 import type { CartItem } from "../components/OrderCart";
 import Sidebar from "../navigation/Sidebar";
-import type { SidebarProps } from "../navigation/Sidebar";
+import type { PageProps } from "../navigation/pageProps";
 import "./RecommendationsPage.css";
 import margaritaImage from "../assets/margarita.png";
 import negroniImage from "../assets/negroni.png";
@@ -24,7 +24,7 @@ const items: CartItem[] = [
 /**
  * Displays the recommendations page.
  */
-export default function RecommendationsPage({ activePage, onNavigate }: SidebarProps) {
+export default function RecommendationsPage({ activePage, onNavigate, accessToken }: PageProps) {
     // Store the API response. null means no response has been loaded yet.
   const [recommendations, setRecommendations] = useState<RecommendationsResponse | null>(null);
 
@@ -37,8 +37,8 @@ export default function RecommendationsPage({ activePage, onNavigate }: SidebarP
 
     async function loadRecommendations() {
       try {
-        // An empty base URL sends the request through our Vite proxy.
-        const data = await getRecommendations("");
+        // Sent to the API Gateway with the token of the logged in user.
+        const data = await getRecommendations(accessToken);
 
         if (!ignore) {
           setRecommendations(data);
@@ -55,7 +55,7 @@ export default function RecommendationsPage({ activePage, onNavigate }: SidebarP
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [accessToken]);
   return (
     <div className="recommendations-layout">
       <Sidebar activePage={activePage} onNavigate={onNavigate} />

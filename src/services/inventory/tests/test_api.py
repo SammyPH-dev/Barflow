@@ -54,11 +54,13 @@ class ApiTests(unittest.TestCase):
         self.engine.dispose()
 
     def seed_vodka(self, quantity='500'):
+        # packages of 1 ml at 0.05 $, so the test can receive any quantity of ml
         ingredient = self.client.post(f'{URL}/ingredients', headers=MANAGER, json={
-            'name': 'Vodka', 'mesure_unit': 'ml', 'reorder_threshold': 100}).json()
+            'name': 'Vodka', 'mesure_unit': 'ml', 'reorder_threshold': 100,
+            'package_size': '1', 'package_price': '0.05'}).json()
         # every restock is a supplier order (one lot per line)
         self.client.post(f'{URL}/supplier-orders', headers=MANAGER, json={
-            'lines': [{'ingredient_id': ingredient['id'], 'quantity': quantity, 'unit_price': '0.05'}]})
+            'lines': [{'ingredient_id': ingredient['id'], 'packages': int(quantity)}]})
         return ingredient['id']
 
     def usable(self, ingredient_id):
@@ -133,8 +135,8 @@ class ApiTests(unittest.TestCase):
                                 json={'lot_stock_id': 1, 'quantity_change': '-11', 'reason': 'x'})
         self.assertEqual(loss.status_code, 409)  # more than the lot holds
         self.assertEqual(list(loss.json()), ['detail'])  # {"detail": "message"} only
-        duplicate = self.client.post(f'{URL}/ingredients', headers=MANAGER,
-                                     json={'name': 'Vodka', 'mesure_unit': 'ml'})
+        duplicate = self.client.post(f'{URL}/ingredients', headers=MANAGER, json={
+            'name': 'Vodka', 'mesure_unit': 'ml', 'package_size': '750', 'package_price': '27.00'})
         self.assertEqual(duplicate.status_code, 409)
         negative = self.client.post(f'{URL}/deductions', headers=EMPLOYEE, json={
             'order_id': 1, 'button_press_id': 'k',
@@ -200,16 +202,20 @@ class ApiTests(unittest.TestCase):
     def test_supplier_order_is_received_immediately(self):
         vodka_id = self.seed_vodka('10')
         lime_id = self.client.post(f'{URL}/ingredients', headers=MANAGER, json={
-            'name': 'Lime', 'mesure_unit': 'unit', 'shelf_life_days': 10}).json()['id']
+            'name': 'Lime', 'mesure_unit': 'unit', 'shelf_life_days': 10,
+            'package_size': '1', 'package_price': '0.35'}).json()['id']
 
         response = self.client.post(f'{URL}/supplier-orders', headers=MANAGER, json={
             'lines': [
-                {'ingredient_id': vodka_id, 'quantity': '700', 'unit_price': '0.05'},
-                {'ingredient_id': lime_id, 'quantity': '24', 'unit_price': '0.35'},
+                {'ingredient_id': vodka_id, 'packages': 700},
+                {'ingredient_id': lime_id, 'packages': 24},
             ]})
         self.assertEqual(response.status_code, 201)
         order = response.json()
         self.assertEqual(order['total'], '43.40')  # 35.00 + 8.40
+        # the unit price keeps its 6 decimals in the JSON, the total is rounded to the cent
+        prices = {line['ingredient_id']: line['unit_price'] for line in order['lines']}
+        self.assertEqual(prices, {vodka_id: '0.050000', lime_id: '0.350000'})
         self.assertEqual(order['placed_by'], 1)
         self.assertEqual(order['status'], 'RECEIVED')
         self.assertNotIn('supplier_id', order)
@@ -236,8 +242,8 @@ class ApiTests(unittest.TestCase):
         # second line is refused (unknown ingredient): the first line must not be added either
         response = self.client.post(f'{URL}/supplier-orders', headers=MANAGER, json={
             'lines': [
-                {'ingredient_id': vodka_id, 'quantity': '700', 'unit_price': '0.05'},
-                {'ingredient_id': 999, 'quantity': '5', 'unit_price': '0.05'},
+                {'ingredient_id': vodka_id, 'packages': 700},
+                {'ingredient_id': 999, 'packages': 5},
             ]})
         self.assertEqual(response.status_code, 404)
         self.assertEqual(self.usable(vodka_id), '10.000')
@@ -251,15 +257,55 @@ class ApiTests(unittest.TestCase):
 
     def test_shelf_life_is_stored_on_the_ingredient(self):
         created = self.client.post(f'{URL}/ingredients', headers=MANAGER, json={
-            'name': 'Milk', 'mesure_unit': 'ml', 'shelf_life_days': 7})
+            'name': 'Milk', 'mesure_unit': 'ml', 'shelf_life_days': 7,
+            'package_size': '2000', 'package_price': '5.50'})
         self.assertEqual(created.status_code, 201)
         self.assertEqual(created.json()['shelf_life_days'], 7)
         updated = self.client.patch(f'{URL}/ingredients/{created.json()["id"]}', headers=MANAGER,
                                     json={'shelf_life_days': 5})
         self.assertEqual(updated.json()['shelf_life_days'], 5)
         invalid = self.client.post(f'{URL}/ingredients', headers=MANAGER, json={
-            'name': 'Cream', 'mesure_unit': 'ml', 'shelf_life_days': 0})
+            'name': 'Cream', 'mesure_unit': 'ml', 'shelf_life_days': 0,
+            'package_size': '1000', 'package_price': '6.50'})
         self.assertEqual(invalid.status_code, 422)
+
+    def test_package_and_price_are_stored_on_the_ingredient(self):
+        created = self.client.post(f'{URL}/ingredients', headers=MANAGER, json={
+            'name': 'Rum', 'mesure_unit': 'ml', 'package_size': '750', 'package_price': '28'})
+        self.assertEqual(created.status_code, 201)
+        # sent as text: the size with 3 decimals, the price with 2
+        self.assertEqual((created.json()['package_size'], created.json()['package_price']), ('750.000', '28.00'))
+
+        listed = self.client.get(f'{URL}/ingredients', headers=EMPLOYEE).json()['ingredients'][0]
+        self.assertEqual((listed['package_size'], listed['package_price']), ('750.000', '28.00'))
+
+        updated = self.client.patch(f'{URL}/ingredients/{created.json()["id"]}', headers=MANAGER,
+                                    json={'package_price': '29.50'})
+        self.assertEqual(updated.json()['package_price'], '29.50')
+        null_price = self.client.patch(f'{URL}/ingredients/{created.json()["id"]}', headers=MANAGER,
+                                       json={'package_price': None})
+        self.assertEqual(null_price.status_code, 409)
+
+    def test_package_and_price_are_required(self):
+        for body in ({'name': 'A', 'mesure_unit': 'ml', 'package_size': '750'},
+                     {'name': 'A', 'mesure_unit': 'ml', 'package_price': '28.00'},
+                     {'name': 'A', 'mesure_unit': 'ml', 'package_size': '0', 'package_price': '28.00'},
+                     {'name': 'A', 'mesure_unit': 'ml', 'package_size': '750', 'package_price': '0'},
+                     {'name': 'A', 'mesure_unit': 'ml', 'package_size': '750', 'package_price': '1.001'}):
+            response = self.client.post(f'{URL}/ingredients', headers=MANAGER, json=body)
+            self.assertEqual(response.status_code, 422, body)
+
+    def test_supplier_order_prices_come_from_the_ingredient(self):
+        rum_id = self.client.post(f'{URL}/ingredients', headers=MANAGER, json={
+            'name': 'Rum', 'mesure_unit': 'ml', 'package_size': '750', 'package_price': '28.00'}).json()['id']
+        # a price sent by the client is ignored
+        response = self.client.post(f'{URL}/supplier-orders', headers=MANAGER, json={
+            'lines': [{'ingredient_id': rum_id, 'packages': 2, 'unit_price': '0.01'}]})
+        self.assertEqual(response.status_code, 201)
+        line = response.json()['lines'][0]
+        self.assertEqual((line['quantity'], line['unit_price']), ('1500.000', '0.037333'))
+        self.assertEqual(response.json()['total'], '56.00')
+        self.assertEqual(self.usable(rum_id), '1500.000')
 
 
 if __name__ == '__main__':

@@ -16,6 +16,8 @@ load_dotenv()
 # Every service uses the same prefix, so the gateway forwards the path unchanged.
 API_PREFIX = '/api/v1'
 
+PORT = 8000
+
 # Address of each service, found by the <service> part of the URL.
 # Ports: the gateway is on 8000, the services on the next ports.
 SERVICES = {
