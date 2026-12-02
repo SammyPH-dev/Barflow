@@ -1,3 +1,5 @@
+"""SQLAlchemy model for a promo-code discount."""
+
 from datetime import datetime
 from decimal import Decimal
 
@@ -16,6 +18,12 @@ from services.discount.base import Base
 
 
 class Discount(Base):
+    """Persist a normalized promo code, rate, active flag, and creation time.
+
+    The database constraint requires the discount rate to be greater than zero
+    and no greater than one.
+    """
+
     __tablename__ = "discounts"
     __table_args__ = (
         CheckConstraint("rate > 0 AND rate <= 1", name="ck_discounts_rate"),

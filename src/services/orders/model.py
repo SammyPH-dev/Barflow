@@ -1,4 +1,6 @@
-from services.orders.base import Base
+"""SQLAlchemy models for orders and their associated line items."""
+
+from .base import Base
 
 import enum
 from datetime import datetime
@@ -20,12 +22,15 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 #defines how data is stored in your MariaDB database (SQLAlchemy ORM tables)
 
 class OrderStatus(str, enum.Enum):
+    """Lifecycle states supported for an order."""
     OPEN = "OPEN"
     IN_PROGRESS = "IN_PROGRESS"
     COMPLETED = "COMPLETED"
     CANCELLED = "CANCELLED"
 
 class Order(Base):
+    """Persist an order, its financial totals, and its related items."""
+
     __tablename__ = "orders"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
@@ -123,6 +128,8 @@ class Order(Base):
     
 
 class OrderItem(Base):
+    """Persist one recipe line item and its price snapshot on an order."""
+
     __tablename__ = "order_items"
 
     id: Mapped[int] = mapped_column(

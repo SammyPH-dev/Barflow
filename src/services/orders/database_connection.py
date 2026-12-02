@@ -1,3 +1,5 @@
+"""SQLAlchemy engine, session factory, and request-scoped database dependency."""
+
 import os
 
 from sqlalchemy import create_engine
@@ -20,6 +22,7 @@ SessionLocal = sessionmaker(
 )
 
 def get_db():
+    """Yield a database session for one request and close it afterward."""
     db = SessionLocal()
     try:
         yield db

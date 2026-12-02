@@ -57,8 +57,8 @@ def get_all_ingredients(session: Session = Depends(get_session),
 # create_ingredient()
 @router.post('/ingredients')
 def create_ingredient(data: IngredientDbSchema,
-                      session: Session = Depends(get_session),
-                      manager: dict = Depends(manager_required)):
+                    session: Session = Depends(get_session),
+                    manager: dict = Depends(manager_required)):
     """Create a new ingredient.
 
     Args:
@@ -67,7 +67,7 @@ def create_ingredient(data: IngredientDbSchema,
             - mesure_unit (str): 'ml', 'g' or 'unit'.
             - reorder_threshold (int, optional): Stock quantity under which an alert is sent (0 = no alert).
             - shelf_life_days (int, optional): Days the ingredient lasts after it is ordered,
-              absent = never expires.
+            - absent = never expires.
 
     Returns:
         A JSON object containing the created ingredient and HTTP 201 (Created).

@@ -1,3 +1,5 @@
+"""Pydantic request and response models for discount endpoints."""
+
 from datetime import datetime
 from decimal import Decimal
 
@@ -6,6 +8,8 @@ from pydantic import BaseModel
 
 
 class DiscountBase(BaseModel):
+    """Shared validated fields for creating a discount."""
+
     promo_code: str = Field(
         min_length=1,
         max_length=50
@@ -19,14 +23,17 @@ class DiscountBase(BaseModel):
     @field_validator("promo_code")
     @classmethod
     def normalize_promo_code(cls, value: str) -> str:
+        """Trim a promo code and normalize it to uppercase."""
         value = value.strip().upper()
         if not value:
             raise ValueError("Promo code cannot be blank")
         return value
 class DiscountCreate(DiscountBase):
+    """Request body for creating a discount."""
     pass
 
 class DiscountUpdate(BaseModel):
+    """Request body containing any discount fields to update."""
     promo_code: str | None = Field(min_length=1, max_length=50, default = None)
     rate: Decimal | None = Field(
         default=None,
@@ -38,6 +45,7 @@ class DiscountUpdate(BaseModel):
     @field_validator("promo_code")
     @classmethod
     def normalize_promo_code(cls, value: str | None) -> str | None:
+        """Normalize a supplied promo code, preserving ``None`` for omitted data."""
         if value is None:
             return None
         
@@ -48,6 +56,7 @@ class DiscountUpdate(BaseModel):
 
 
 class DiscountResponse(BaseModel):
+    """Serialized discount returned by the API."""
     id: int
     promo_code: str
     rate: Decimal
