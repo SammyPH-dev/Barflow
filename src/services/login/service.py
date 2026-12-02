@@ -5,7 +5,6 @@ Business logic for user authentication and recent-login queries."""
 
 from datetime import datetime, timezone
 
-from .repository import mock_database
 from .schemas import RecentUser, RecentUsersResponse
 
 
@@ -13,7 +12,7 @@ class InvalidCredentials(Exception):
     """Raised when an email address or password is invalid."""
 
 
-def login(email, password, database=mock_database):
+def login(email, password, database):
     """Authenticate a user and record their successful login.
 
     Args:
@@ -37,7 +36,7 @@ def login(email, password, database=mock_database):
     return user
 
 
-def get_recent_users(database=mock_database):
+def get_recent_users(database):
     """Build a response containing the four most recent logged-in users.
 
     Args:

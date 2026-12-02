@@ -14,5 +14,6 @@
             "database": "barflow_db",
             "username": "barflow_app"
         }
-    ]
+    ],
+    "robotcode.disableExtension": true
 }

@@ -1,0 +1,1 @@
+python -m pytest --cov=services.orders.service --cov-report=term-missing tests\test_orders_service.py

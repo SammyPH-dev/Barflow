@@ -6,9 +6,10 @@ JWT access-token creation and validation for the login service."""
 from datetime import datetime, timedelta, timezone
 import os
 from importlib import import_module
-
+from dotenv import load_dotenv
 import jwt
 from jwt import InvalidTokenError
+load_dotenv()
 
 try:
     _local_jwt_secret = import_module(
