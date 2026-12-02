@@ -5,12 +5,13 @@ services:
       dockerfile: Dockerfile
     command:
       - uvicorn
-      - services.inventory.main:app
+      - src.services.inventory.main:app
       - --host
       - 0.0.0.0
       - --port
       - "8002"
     environment:
+      JWT_SECRET_KEY: "${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in the root .env file}"
       DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL in the root .env file}"
     ports:
       - "8002:8002"
@@ -21,7 +22,7 @@ services:
       dockerfile: Dockerfile
     command:
       - uvicorn
-      - gateway.main:app
+      - src.gateway.main:app
       - --host
       - 0.0.0.0
       - --port
@@ -42,11 +43,14 @@ services:
       dockerfile: Dockerfile
     command:
       - uvicorn
-      - services.login.main:app
+      - src.services.login.main:app
       - --host
       - 0.0.0.0
       - --port
       - "8001"
     environment:
       JWT_SECRET_KEY: "${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in the root .env file}"
+      DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL in the root .env file}"
+    ports:
+      - "8001:8001"
 
