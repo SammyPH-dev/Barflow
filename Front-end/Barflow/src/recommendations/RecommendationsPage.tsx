@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getRecommendations } from "./recommendationsApi";
+import { getRecommendations, getRecipeForCart } from "./recommendationsApi";
 import type { RecommendationsResponse } from "./types";
 import RecommendationSection from "./RecommendationSection";
 import DrinkCard from "./DrinkCard";
@@ -12,21 +12,18 @@ import {getDrinkImage} from "./DrinkImages";
 import margaritaImage from "../assets/margarita.png";
 import negroniImage from "../assets/negroni.png";
 
-const items: CartItem[] = [
-    {
-      id: '1',
-      name: 'Negroni',
-      description: 'Gin, vermouth, Campari',
-      quantity: 1,
-      unitPrice: 12,
-    },
-  ]
+/*
+Very unclean. I will clean it up later on. But for now, it is as it is
+*/
 
-/**
- * Displays the recommendations page.
- */
+// Displays the recommendations page.
 export default function RecommendationsPage({ activePage, onNavigate, accessToken }: PageProps) {
-    // Store the API response. null means no response has been loaded yet.
+
+  // Store the drinks currently added to the order.
+  // Start with an empty cart.
+  const [items, setItems] = useState<CartItem[]>([]);
+
+  // Store the API response. null means no response has been loaded yet.
   const [recommendations, setRecommendations] = useState<RecommendationsResponse | null>(null);
 
   // Store a message if the request fails.
@@ -57,6 +54,62 @@ export default function RecommendationsPage({ activePage, onNavigate, accessToke
       ignore = true;
     };
   }, [accessToken]);
+
+  // Retrieve the drink's details and add one serving to the cart.
+  async function addToCart(recipeId: number) {
+    try {
+      const recipe = await getRecipeForCart(recipeId, accessToken);
+
+      // The recipe API uses numeric IDs; CartItem uses string IDs.
+      const itemId = String(recipe.recipe_id);
+
+      setItems((currentItems) => {
+        // Check whether this drink is already in the cart.
+        const alreadyAdded = currentItems.some(
+          (item) => item.id === itemId,
+        );
+
+        if (alreadyAdded) {
+          // Increase only this drink's quantity.
+          return currentItems.map((item) =>
+            item.id === itemId
+              ? { ...item, quantity: (item.quantity ?? 0) + 1 }
+              : item,
+          );
+        }
+
+        // Otherwise, keep existing items and append a new cart item.
+        return [
+          ...currentItems,
+          {
+            id: itemId,
+            name: recipe.name,
+            description: recipe.description,
+            quantity: 1,
+            unitPrice: Number(recipe.base_price),
+          },
+        ];
+      });
+    } catch {
+      window.alert("Unable to add this drink. Please try again.");
+    }
+  }
+
+  // Update one cart item's quantity.
+  // Remove the item when its quantity reaches zero.
+  function updateCartQuantity(itemId: string, newQuantity: number) {
+    setItems((currentItems) =>
+      currentItems
+        .map((item) =>
+          item.id === itemId
+          ? { ...item, quantity: newQuantity }
+          : item,
+        )
+      .filter((item) => (item.quantity ?? 0) > 0),
+    );
+  }
+
+  //JSX
   return (
     <div className="recommendations-layout">
       <Sidebar activePage={activePage} onNavigate={onNavigate} />
@@ -79,8 +132,13 @@ export default function RecommendationsPage({ activePage, onNavigate, accessToke
             <DrinkCard
               key={drink.recipe_id}
               name={drink.name}
+              onAdd={() => {
+                addToCart(drink.recipe_id);
+                }
+              }
               imageUrl={getDrinkImage(drink.image_url)}
               description={drink.reason}
+              price={Number(drink.base_price)}
             />
           ))}     
         </RecommendationSection>
@@ -92,12 +150,17 @@ export default function RecommendationsPage({ activePage, onNavigate, accessToke
             <DrinkCard
               key={drink.recipe_id}
               name={drink.name}
+              onAdd={() => {
+                addToCart(drink.recipe_id);
+                }
+              }
               imageUrl={getDrinkImage(drink.image_url)}
               description={
                 drink.quantity_ordered === null
                   ? "Sales quantity unavailable"
                   : `${drink.quantity_ordered} servings sold`
               }
+              price={Number(drink.base_price)}
             />
           ))}
         </RecommendationSection>
@@ -130,9 +193,7 @@ export default function RecommendationsPage({ activePage, onNavigate, accessToke
           taxRate={0.15}
           items={items}
           activeOrders={[]}
-          onUpdateQuantity={(itemId, newQuantity) => {
-            console.log(itemId, newQuantity) // Replace with state update logic
-          }}
+          onUpdateQuantity={updateCartQuantity}
       />
     </div>
   );

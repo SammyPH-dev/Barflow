@@ -41,3 +41,23 @@
     border-radius: 10px;
     margin-bottom: 16px;
 }
+
+/* Arrange the buttons side by side with space between them. */
+.drink-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Push the + button to the right and give it a square shape. */
+.drink-card-actions .drink-card-add {
+  margin-left: auto;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  flex-shrink: 0;
+
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+}
