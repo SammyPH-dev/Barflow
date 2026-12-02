@@ -40,7 +40,9 @@ def create_ingredient(session, data):
         _name=data.name,
         _mesure_unit=data.mesure_unit,
         _reorder_threshold=data.reorder_threshold,
-        _shelf_life_days=data.shelf_life_days
+        _shelf_life_days=data.shelf_life_days,
+        _package_size=data.package_size,
+        _package_price=data.package_price
     )
     session.add(ingredient)
 
@@ -79,11 +81,13 @@ def update_ingredient(session, ingredient_id, data):
         'name': '_name',
         'mesure_unit': '_mesure_unit',
         'reorder_threshold': '_reorder_threshold',
-        'shelf_life_days': '_shelf_life_days'
+        'shelf_life_days': '_shelf_life_days',
+        'package_size': '_package_size',
+        'package_price': '_package_price'
     }
 
     # a null field is not allowed here, except for shelf_life_days where it means "no expiration date"
-    for field in ('name', 'mesure_unit', 'reorder_threshold'):
+    for field in ('name', 'mesure_unit', 'reorder_threshold', 'package_size', 'package_price'):
         if field in changes and changes[field] is None:
             raise InvalidOperationError(f'The field "{field}" cannot be null.')
 

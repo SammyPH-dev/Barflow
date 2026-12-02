@@ -170,6 +170,12 @@
     color: var(--order-accent);
 }
 
+.supplier-order__error {
+    margin: 12px 0 0;
+    font-size: 13px;
+    color: #f87171;
+}
+
 /* ---- Lines of the order ---- */
 .supplier-order__empty {
     margin: 16px 0;

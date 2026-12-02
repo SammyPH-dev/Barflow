@@ -32,6 +32,8 @@ from .errors import NotFoundError
 
 # Money is rounded to the cent
 CENT = Decimal('0.01')
+# The price of 1 ml / g / unit keeps 6 decimals (ex: 0.037333 $/ml)
+UNIT_PRICE_PLACES = Decimal('0.000001')
 
 
 def get_order(session, order_id):
@@ -91,16 +93,17 @@ def create_order(session, data, manager_id, today=None):
 
     lines = []
     for line in sorted_lines:
+        ingredient = ingredients[line.ingredient_id]
         lines.append(LigneSupplierOrder(
             _ingredient_id=line.ingredient_id,
-            _quantity=line.quantity,
-            _unit_price=line.unit_price
+            _quantity=line.packages * ingredient._package_size,
+            _unit_price=unit_price(ingredient)
         ))
 
     order = SupplierOrder(
         _placed_by=manager_id,
         _status=SupplierOrderStatus.RECEIVED,
-        _total=compute_total(data),
+        _total=compute_total(data, ingredients),
         _lines=lines
     )
     session.add(order)
@@ -138,14 +141,26 @@ def load_ingredients(session, data):
     return ingredients
 
 
-def compute_total(data):
-    """Total of the order. Each line is rounded to the cent before being added."""
+def unit_price(ingredient):
+    """Price of 1 ml / g / unit of the ingredient, with 6 decimals.
+
+    ex: a 750 ml bottle at 28.00 $ -> 28.00 / 750 = 0.037333 $/ml
+    """
+    return (ingredient._package_price / ingredient._package_size).quantize(UNIT_PRICE_PLACES, ROUND_HALF_UP)
+
+
+def compute_total(data, ingredients):
+    """Total of the order: packages x package price for each line.
+
+    Calculated from the package price (exact cents), not from the rounded unit price,
+    so 3 bottles at 28.00 $ always cost exactly 84.00 $.
+    """
     total = Decimal('0.00')
 
     for line in data.lines:
-        total += (line.quantity * line.unit_price).quantize(CENT, ROUND_HALF_UP)
+        total += line.packages * ingredients[line.ingredient_id]._package_price
 
-    return total
+    return total.quantize(CENT, ROUND_HALF_UP)
 
 
 def create_lot(session, ingredient, quantity, reception_date, user_id):

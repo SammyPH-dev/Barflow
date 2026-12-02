@@ -65,10 +65,11 @@ class InventoryTestCase(unittest.TestCase):
         self.s = Session(self.engine)
 
         # two ingredients used by most of the tests
-        self.vodka = Ingredient(_name='Vodka', _mesure_unit=MesureUnit.ML,
-                                _reorder_threshold=100)
-        self.lime = Ingredient(_name='Lime', _mesure_unit=MesureUnit.UNIT,
-                               _reorder_threshold=0)
+        # vodka: 750 ml bottles at 27.00 $, lime: boxes of 30 at 10.00 $
+        self.vodka = Ingredient(_name='Vodka', _mesure_unit=MesureUnit.ML, _reorder_threshold=100,
+                                _package_size=D('750'), _package_price=D('27.00'))
+        self.lime = Ingredient(_name='Lime', _mesure_unit=MesureUnit.UNIT, _reorder_threshold=0,
+                               _package_size=D('30'), _package_price=D('10.00'))
         self.s.add_all([self.vodka, self.lime])
         self.s.flush()
 

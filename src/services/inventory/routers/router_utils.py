@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 
 QUANTITY_PLACES = Decimal('0.001') # quantities: 3 digits after the dot (ml / g / units)
 MONEY_PLACES = Decimal('0.01') # money: 2 digits after the dot
+UNIT_PRICE_PLACES = Decimal('0.000001') # price of 1 ml / g / unit: 6 digits (the front end shows 2)
 
 
 def error_response(session, e, action):
@@ -58,6 +59,10 @@ def quantity_json(value):
 
 def money_json(value):
     return str(Decimal(value).quantize(MONEY_PLACES))
+
+
+def unit_price_json(value):
+    return str(Decimal(value).quantize(UNIT_PRICE_PLACES))
 
 
 # dates are sent as text "YYYY-MM-DD", if no value "None"

@@ -20,7 +20,7 @@ from ..database_connection import get_session
 from ..permissions import manager_required, user_required
 from ..schemas.ingredient import IngredientDbSchema, IngredientUpdateDbSchema
 from ..services import ingredient_service
-from .router_utils import error_response
+from .router_utils import error_response, money_json, quantity_json
 
 router = APIRouter(tags=['ingredients'])
 
@@ -31,7 +31,9 @@ def ingredient_json(ingredient):
         'name': ingredient._name,
         'mesure_unit': ingredient._mesure_unit.value,
         'reorder_threshold': ingredient._reorder_threshold,
-        'shelf_life_days': ingredient._shelf_life_days # null = never expires
+        'shelf_life_days': ingredient._shelf_life_days, # null = never expires
+        'package_size': quantity_json(ingredient._package_size),
+        'package_price': money_json(ingredient._package_price)
     }
 
 
@@ -43,7 +45,7 @@ def get_all_ingredients(session: Session = Depends(get_session),
 
     Returns:
         A JSON object containing a list of ingredients (id, name, mesure_unit,
-        reorder_threshold, shelf_life_days) and HTTP 200 (OK).
+        reorder_threshold, shelf_life_days, package_size, package_price) and HTTP 200 (OK).
         On error: HTTP 401 (Unauthorized) if the user headers are missing or invalid.
     """
     ingredients = ingredient_service.get_all_ingredients(session)
@@ -68,6 +70,8 @@ def create_ingredient(data: IngredientDbSchema,
             - reorder_threshold (int, optional): Stock quantity under which an alert is sent (0 = no alert).
             - shelf_life_days (int, optional): Days the ingredient lasts after it is ordered,
               absent = never expires.
+            - package_size (decimal): Size of one package sold by the supplier, in mesure_unit (ex: 750).
+            - package_price (decimal): Price of one package (ex: 28.00).
 
     Returns:
         A JSON object containing the created ingredient and HTTP 201 (Created).

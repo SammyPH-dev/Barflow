@@ -30,7 +30,7 @@ services:
     environment:
       LOGIN_SERVICE_URL: "http://login:8001"
       INVENTORY_SERVICE_URL: "http://inventory:8002"
-      JWT_SECRET_KEY: "${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in the root .env file}"
+      JWT_SECRET_KEY: "${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in the root ..env file}"
     ports:
       - "8000:8000"
     depends_on:
