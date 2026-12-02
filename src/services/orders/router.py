@@ -1,15 +1,11 @@
-
-from urllib import request
-
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
+from services.orders.model import OrderItem
+from services.orders.schema import OrderCreate, OrderItemCreate, OrderItemResponse, OrderResponse, OrderStatusUpdate, \
+    OrderitemUpdate
+from services.orders.service import OrderService
 from sqlalchemy.orm import Session
 
-from common.database import get_db
-from services.orders.model import OrderItem
-from services.orders.schema import OrderCreate, OrderItemCreate, OrderItemResponse, OrderResponse, OrderStatusUpdate, OrderitemUpdate
-from services.orders.service import OrderService
-
-
+from services.orders.database_connection import get_db
 
 #creating app
 router = APIRouter(prefix="/api/v1/orders", tags=["orders"])

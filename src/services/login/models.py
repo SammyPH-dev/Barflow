@@ -7,10 +7,13 @@ be verified without exposing the plaintext password.
 """
 
 from pwdlib import PasswordHash
-
+from enum import Enum
 
 password_hasher = PasswordHash.recommended()
 
+class Role(str,Enum):
+    MANAGER = "manager"
+    EMPLOYEE = "employee"
 
 class User:
     """Represent a Barflow user with securely hashed credentials.
@@ -27,16 +30,21 @@ class User:
         ValueError: If password is not a non-empty string.
     """
 
-    def __init__(self,username, name, lastName, password, empNumber, email, last_connected_at):
-        self.username = username
-        self.name = name
-        self.lastname = lastName
+    def __init__(self, _username, _name, _lastname, _emp_number, _email):
+        self._id = None
+        self._username = _username
+        self._name = _name
+        self._lastname = _lastname
+        self._emp_number = _emp_number
+        self._email = _email
+        self._password_hash = ""
+        self._role = None
+        self._last_connected_at = None
+
+    def set_password(self, password):
         if not isinstance(password, str) or not password:
             raise ValueError("Password must not be empty.")
-        self.password_hash = password_hasher.hash(password)
-        self.empNumber = empNumber
-        self.email = email
-        self.last_connected_at = last_connected_at
+        self._password_hash = password_hasher.hash(password)
 
     def verify_password(self, password):
         """Verify a plaintext password against this user's stored hash.
@@ -47,23 +55,19 @@ class User:
         Returns:
             True when the password matches; otherwise, False.
         """
-        return password_hasher.verify(password, self.password_hash)
+        return password_hasher.verify(password, self._password_hash)
 
     def __str__(self):
         """Return a readable summary of the user."""
-        return f"{self.name} {self.lastname} ({self.empNumber})"
+        return f"{self._name} {self._lastname} ({self._emp_number})"
 
 class Manager(User):
-    """Represent a Barflow user with the manager role."""
-
-    def __init__(self,username, name, lastName, password, empNumber, email, last_connected_at):
-        super().__init__(username,name, lastName, password, empNumber, email, last_connected_at)
-        self.role = "Manager"
+    def __init__(self, _username, _name, _lastname, _emp_number, _email):
+        super().__init__(_username, _name, _lastname, _emp_number, _email)
+        self._role = Role.MANAGER
 
 
 class Employee(User):
-    """Represent a Barflow user with the employee role."""
-
-    def __init__(self,username, name, lastName, password, empNumber, email, last_connected_at):
-        super().__init__(username,name, lastName, password, empNumber, email, last_connected_at)
-        self.role = "Employee"
+    def __init__(self, _username, _name, _lastname, _emp_number, _email):
+        super().__init__(_username, _name, _lastname, _emp_number, _email)
+        self._role = Role.EMPLOYEE
