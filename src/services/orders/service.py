@@ -1,10 +1,12 @@
+"""Business logic for order, order-item, pricing, and total calculations."""
+
 from typing import Optional
 
 from fastapi import HTTPException
 from sqlalchemy import select
 
-from services.orders.model import Order, OrderItem, OrderStatus, Order
-from services.orders.schema import ApplyDiscountRequest, OrderCreate, OrderItemCreate, OrderStatusUpdate, OrderitemUpdate
+from .model import Order, OrderItem, OrderStatus, Order
+from .schema import ApplyDiscountRequest, OrderCreate, OrderItemCreate, OrderStatusUpdate, OrderitemUpdate
 from sqlalchemy.orm import Session
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -22,11 +24,19 @@ def lookup_recipe_price(recipe_id: int) -> Optional[Decimal]:
     return MOCK_RECIPES_PRICES.get(recipe_id)
 
 class OrderService():
+    """Perform order and order-item operations using a SQLAlchemy session."""
+
     def __init__(self) -> None:
         pass
 
     # crud operations
     def create_order(self, db: Session, data: OrderCreate) -> Optional[Order]:
+        """Create an order and its initial items, then calculate its totals.
+
+        Recipe prices and promo-code rates currently come from module-level
+        mock data. Invalid promo codes raise HTTP 400; unknown recipe IDs raise
+        HTTP 404. The created order is returned, or ``None`` for missing data.
+        """
         if data is None:
             return None
 
@@ -88,10 +98,12 @@ class OrderService():
         return order
 
     def fetch_order(self, db: Session, id:int) -> Optional[Order]:
+        """Fetch an order by primary key, or return ``None`` if absent."""
         return db.get(Order, id)
         
 
     def fetch_all_orders(self, db: Session) -> list[Order]:
+        """Return all orders in ascending primary-key order."""
         stmt = select(Order).order_by(Order.id)
         return list(db.scalars(stmt).all())
 
@@ -99,6 +111,10 @@ class OrderService():
             self, db:Session, \
             order_id:int,
             data:OrderStatusUpdate, ) -> Optional[Order]:
+                """Update an order's status and optional tip, then return it.
+
+                Returns ``None`` when the order ID is not found.
+                """
                 order = db.get(Order, order_id)
 
                 if order is None:
@@ -117,6 +133,7 @@ class OrderService():
                 return order
 
     def delete_order(self, db:Session, id:int) -> bool:
+        """Delete an order and return whether the order existed."""
         order=db.get(Order, id)
 
         if order is None:
@@ -132,6 +149,10 @@ class OrderService():
         order_id:int,
         items: list[OrderItemCreate],
     ) -> Optional[list[OrderItem]]:
+        """Add one or more items to an existing order and recalculate totals.
+
+        Returns ``None`` if the order or any requested recipe is not found.
+        """
         
         order=db.get(Order, order_id)
         if order is None:
@@ -171,6 +192,11 @@ class OrderService():
             order_item_id:int,
             data: OrderitemUpdate,
     ) -> Optional[OrderItem]:
+        """Update an item's quantity or instructions and recalculate its order.
+
+        Raises:
+            HTTPException: If the order item does not exist.
+        """
         item=db.get(OrderItem, order_item_id)
         if item is None:
             raise HTTPException(status_code=404, detail="Order item not found")
@@ -189,6 +215,7 @@ class OrderService():
         return item
 
     def remove_order_item(self, db:Session, order_item:OrderItem)->bool:
+        """Remove an item, recalculate its order totals, and return success."""
         order=order_item.order
         order.items.remove(order_item)
         self.recalculate_totals(db, order)
@@ -203,6 +230,10 @@ class OrderService():
             order:Order,
             discount:ApplyDiscountRequest,
     ) -> bool:
+        """Apply a known promo-code rate to an order and update its total.
+
+        Returns ``False`` if the promo code is not in the service's mock data.
+        """
 
         rate= MOCK_DISCOUNTS.get(discount.promo_code.strip().upper())
         
@@ -221,6 +252,7 @@ class OrderService():
         
 
     def recalculate_totals(self, db:Session, order:Order):
+        """Recompute the order subtotal and total from its current items."""
         order.subtotal = sum(
             (item.line_total for item in order.items),
             start=Decimal("0.00"),
