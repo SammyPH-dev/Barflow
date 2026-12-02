@@ -7,10 +7,10 @@ import type { Tab } from "./tabs/TabSelection"
 import SupplierOrderTab from "./supplier-order-tab/SupplierOrderTab"
 import InventoryTab from "./inventory-tab/InventoryTab"
 import { getInventory, placeSupplierOrder } from "./inventoryApi"
-import { recipes } from "./data/recipes"
+import { getRecipes } from "./data/recipes"
 import { decimalToCents, formatMoney } from "./utils/format"
 import { salesTaxCents } from "./utils/tax"
-import type { InventoryItem, OrderLine } from "./types"
+import type { InventoryItem, OrderLine, Recipe } from "./types"
 import "./InventoryPage.css"
 
 // Message shown to the user for a failed request
@@ -62,6 +62,27 @@ export default function InventoryPage({ activePage, onNavigate, accessToken }: P
             ignore = true
         }
     }, [accessToken, reloadCount])
+
+    //Load the Recipes (Added to remove the harcoded recipe list)
+    const [recipes, setRecipes] = useState<Recipe[]>([])
+
+    useEffect(() => {
+        let ignore = false
+
+        getRecipes(accessToken)
+            .then((data) => {
+                if (!ignore) {
+                    setRecipes(data)
+                }
+            })
+            .catch((error) => {
+                console.error("Failed to load recipes:", error)
+            })
+
+        return () => {
+            ignore = true
+        }
+    }, [accessToken])
 
     function reloadInventory() {
         setReloadCount((count) => count + 1)
