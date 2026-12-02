@@ -69,7 +69,10 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <Header page={headerLabel} />
+      <Header page={headerLabel}
+        isConnected={isConnected}
+        username={connectedUsername}
+        onDisconnect={handleDisconnect}/>
       {accessToken !== null ? (
         renderPage(accessToken)
       ) : (
