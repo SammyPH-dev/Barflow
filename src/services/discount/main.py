@@ -1,3 +1,8 @@
+"""Application entry point for the Barflow discount service.
+
+Creates the FastAPI application and registers the discount API routes.
+"""
+
 # Author: Jason
 
 from fastapi import FastAPI

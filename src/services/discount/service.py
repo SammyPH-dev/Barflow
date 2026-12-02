@@ -1,3 +1,5 @@
+"""Database operations for discount records."""
+
 from typing import Optional
 
 from sqlalchemy import select
@@ -8,6 +10,8 @@ from services.discount.schema import DiscountCreate, DiscountUpdate
 
 
 class DiscountService():
+    """Create, retrieve, update, and delete discounts using a SQLAlchemy session."""
+
     def __init__(self) -> None:
         pass
 
@@ -16,6 +20,7 @@ class DiscountService():
             db: Session,
             data: DiscountCreate
     ) -> Optional[Discount]:
+        """Insert a discount and commit it; return ``None`` for missing data."""
         if data is None:
             return None
 
@@ -34,12 +39,14 @@ class DiscountService():
             db: Session,
             discount_id: int,
     ) -> Optional[Discount]:
+        """Fetch a discount by primary key, or return ``None`` if not found."""
         return db.get(Discount, discount_id)
 
     def fetch_all_discounts(
             self,
             db: Session,
     ) -> list[Discount]:
+        """Return all discounts ordered by primary key."""
         stmt=select(Discount).order_by(Discount.id)
         return list(db.scalars(stmt).all())
 
@@ -49,6 +56,10 @@ class DiscountService():
             discount_id: int,
             data: DiscountUpdate
     ) -> Optional[Discount]:
+        """Apply non-``None`` update fields and return the updated discount.
+
+        Returns ``None`` if no discount with the requested ID exists.
+        """
         discount=db.get(Discount, discount_id)
 
         if discount is None:
@@ -75,6 +86,7 @@ class DiscountService():
             db: Session,
             discount_id: int,
     ) -> bool:
+        """Delete a discount and return ``False`` when its ID is not found."""
         discount=db.get(Discount, discount_id)
 
         if discount is None:
