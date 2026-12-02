@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends
-from .service import get_recommendations, get_expiring_stocks, get_recipes_containing, get_expiring_recipe_recommendations
+from .service import get_recommendations, get_expiring_stocks, get_expiring_recipe_recommendations
 from .schemas import StatusResponse, Recommendations, Stock, Recipe, ExpiringDrink
 from .dependencies import get_authorization
 

@@ -31,11 +31,12 @@ class RecipeIngredient(BaseModel):
 
 
 class Recipe(BaseModel):
-    """A recipe returned by the temporary recipe lookup."""
+    """A recipe received from the recipe service."""
 
     recipe_id: int
     name: str
     ingredient_ids: list[RecipeIngredient]
+    image_url: str | None = None
 
 
 class PopularDrink(BaseModel):
@@ -44,6 +45,7 @@ class PopularDrink(BaseModel):
     recipe_id: int
     name: str
     quantity_ordered: int | None = Field(default=None, ge=0)
+    image_url: str | None = None
 
 
 class ExpiringDrink(BaseModel):
@@ -52,6 +54,7 @@ class ExpiringDrink(BaseModel):
     recipe_id: int
     name: str
     reason: str
+    image_url: str | None = None
 
 
 class Recommendations(BaseModel):

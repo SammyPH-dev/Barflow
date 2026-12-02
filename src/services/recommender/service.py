@@ -6,43 +6,6 @@ from .schemas import (Recommendations, ExpiringDrink, PopularDrink, RecipeSalesC
 from src.services.recommender.inventory_client import get_inventory_stock
 from .schemas import Stock, Recipe
 
-
-sample_recipes = [{  # Simulate a recipe-service lookup until its endpoint is ready.
-    "recipe_id": 1,
-    "name": "Mojito",
-    "ingredient_ids": [
-        {"ingredient_id": 1, "quantity": "50.000", "unit": "ml"},
-        {"ingredient_id": 23, "quantity": "5.000", "unit": "g"},
-        {"ingredient_id": 11, "quantity": "25.000", "unit": "ml"},
-        {"ingredient_id": 10, "quantity": "15.000", "unit": "ml"},
-        {"ingredient_id": 16, "quantity": "100.000", "unit": "ml"},
-    ]
-}, {
-    "recipe_id": 2,
-    "name": "Margarita",
-    "ingredient_ids": [
-        {"ingredient_id": 5, "quantity": "50.000", "unit": "ml"},
-        {"ingredient_id": 6, "quantity": "25.000", "unit": "ml"},
-        {"ingredient_id": 11, "quantity": "25.000", "unit": "ml"},
-    ],
-}, {
-    "recipe_id": 3,
-    "name": "Lait à la menthe et à la lime",
-    "ingredient_ids": [
-        {"ingredient_id": 11, "quantity": "15.000", "unit": "ml"},
-        {"ingredient_id": 14, "quantity": "200.000", "unit": "ml"},
-        {"ingredient_id": 23, "quantity": "5.000", "unit": "g"},
-    ],
-}, {
-    "recipe_id": 4,
-    "name": "Vodka canneberge",
-    "ingredient_ids": [
-        {"ingredient_id": 2, "quantity": "50.000", "unit": "ml"},
-        {"ingredient_id": 13, "quantity": "150.000", "unit": "ml"},
-    ],
-}
-]
-
 async def get_recipe_sales_counts() -> list[RecipeSalesCount]:
     """Simulate sales totals until the order-service endpoint is ready."""
 
@@ -114,26 +77,6 @@ def _filter_expiring_stocks(
             expiring_stocks.append(stock)
 
     return expiring_stocks
-
-async def get_recipes_containing(
-    ingredient_ids: list[int],
-) -> list[Recipe]:
-    """Return recipes containing at least one requested ingredient."""
-
-    matching_recipes: list[Recipe] = []
-
-    for recipe_data in sample_recipes:
-        # Validate the dictionary and its nested ingredients.
-        recipe = Recipe.model_validate(recipe_data)
-
-        for ingredient in recipe.ingredient_ids:
-            if ingredient.ingredient_id in ingredient_ids:
-                matching_recipes.append(recipe)
-
-                # One match is enough
-                break
-
-    return matching_recipes
 
 
 def _has_enough_stock(
@@ -281,23 +224,8 @@ def _build_expiring_drink(
         recipe_id=recipe.recipe_id,
         name=recipe.name,
         reason=reason,
+        image_url=recipe.image_url,
     )
-
-async def get_recipes_by_ids(
-    recipe_ids: list[int],
-) -> list[Recipe]:
-    """Simulate retrieving recipes by their IDs from the recipe service."""
-
-    matching_recipes: list[Recipe] = []
-
-    for recipe_data in sample_recipes:
-        recipe = Recipe.model_validate(recipe_data)
-
-        # Compare the recipe's ID with the requested recipe IDs.
-        if recipe.recipe_id in recipe_ids:
-            matching_recipes.append(recipe)
-
-    return matching_recipes
 
 async def get_popular_drink_recommendations(
     stocks: list[Stock] | None = None,
@@ -341,6 +269,7 @@ async def get_popular_drink_recommendations(
                             recipe_id=recipe.recipe_id,
                             name=recipe.name,
                             quantity_ordered=sales.quantity_ordered,
+                            image_url=recipe.image_url,
                         )
                     )
 
