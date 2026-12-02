@@ -9,3 +9,6 @@ uvicorn
 httpx2
 pytest
 pytest-cov
+python-dotenv
+SQLAlchemy==2.1.9
+PyMySQL

@@ -1,22 +1,60 @@
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 
 from src.gateway import config as gateway_config
 from src.gateway.auth import read_user
-from src.services.login.local_settings import JWT_SECRET_KEY
+from src.services.login.db_connection import get_db
+from src.services.login.models import Base, Role
 from src.services.login.main import app
+from src.services.login.repository import create_user
+
+TEST_JWT_SECRET_KEY = "test-secret-key-with-at-least-32-characters"
 
 
 @pytest.fixture
-def client():
-    with TestClient(app) as test_client:
-        yield test_client
+def client(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET_KEY", TEST_JWT_SECRET_KEY)
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    test_session = sessionmaker(bind=engine, expire_on_commit=False)
+
+    with test_session.begin() as session:
+        session.add(
+            create_user(
+                Role.MANAGER,
+                "Sam P.-H.",
+                "Sammy",
+                "Panthaleon-Hernandez",
+                "1234",
+                "MGR001",
+                "sammy@barflow.com",
+            )
+        )
+
+    def override_get_db():
+        with test_session() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()
 
 
 def test_login_returns_gateway_compatible_token_and_me_returns_user(
     client, monkeypatch
 ):
-    monkeypatch.setattr(gateway_config, "JWT_SECRET_KEY", JWT_SECRET_KEY)
+    monkeypatch.setattr(gateway_config, "JWT_SECRET_KEY", TEST_JWT_SECRET_KEY)
     login_response = client.post(
         "/api/v1/login",
         json={"email": "sammy@barflow.com", "password": "1234"},
@@ -26,6 +64,7 @@ def test_login_returns_gateway_compatible_token_and_me_returns_user(
     login_data = login_response.json()
     assert login_data["authenticated"] is True
     assert login_data["email"] == "sammy@barflow.com"
+    assert login_data["username"] == "Sam P.-H."
     assert login_data["role"] == "manager"
     assert login_data["token_type"] == "bearer"
     assert login_data["access_token"]

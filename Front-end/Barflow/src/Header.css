@@ -54,3 +54,27 @@
   gap: 6px;
   color: #9a9fa9;
 }
+
+.header__username {
+  color: #f4b755;
+  font-weight: 600;
+}
+
+.header__disconnect {
+  padding: 7px 12px;
+  border: 1px solid #49413a;
+  border-radius: 6px;
+  background: #1a1d21;
+  color: #f4f7fb;
+  font: inherit;
+  cursor: pointer;
+}
+
+.header__disconnect:hover {
+  border-color: #d99a37;
+}
+
+.header__disconnect:focus-visible {
+  outline: 2px solid #f4b755;
+  outline-offset: 2px;
+}

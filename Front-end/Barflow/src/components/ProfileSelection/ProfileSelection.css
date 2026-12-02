@@ -136,9 +136,12 @@
 }
 
 .profile-selection__info small {
+  overflow: hidden;
+  min-width: 0;
   color: #8393ad;
   font-size: 9.5px;
   line-height: 1;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
