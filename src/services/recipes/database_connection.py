@@ -3,8 +3,9 @@ from functools import lru_cache
 from sqlalchemy import create_engine
 from collections.abc import Generator
 from sqlalchemy.orm import Session
-from .models import Base
-
+from src.services.recipes.models import Base
+from dotenv import load_dotenv
+load_dotenv()
 """
 EXAMPLE FOR THIS MODULE:
 

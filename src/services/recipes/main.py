@@ -1,8 +1,11 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
-from .database_connection import create_tables
-from .router import router
 
+import uvicorn
+from fastapi import FastAPI
+from src.services.recipes.database_connection import create_tables
+from src.services.recipes.router import router
+from dotenv import load_dotenv
+load_dotenv()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -23,3 +26,6 @@ app = FastAPI(
 )
 
 app.include_router(router)
+
+if __name__ == "__main__":
+    uvicorn.run(app, host="0.0.0.0", port=8004)
