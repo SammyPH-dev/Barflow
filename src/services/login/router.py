@@ -75,8 +75,7 @@ def get_current_user(
 @router.post("", response_model=LoginResponse)
 def login_route(
     request: LoginRequest,
-    database: SqlAlchemyDatabase = Depends(get_database),
-    db: Session=Depends(get_db)
+    database: SqlAlchemyDatabase = Depends(get_database)
 ):
     """Authenticate credentials and return an access token.
 

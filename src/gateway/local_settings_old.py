@@ -1,0 +1,1 @@
+JWT_SECRET_KEY = "barflow because you will barf low tomorrow morning"
