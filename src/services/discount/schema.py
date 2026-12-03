@@ -6,7 +6,7 @@ from decimal import Decimal
 from pydantic import ConfigDict, Field, field_validator
 from pydantic import BaseModel
 
-
+# Author: Jason
 class DiscountBase(BaseModel):
     """Shared validated fields for creating a discount."""
 
@@ -19,6 +19,7 @@ class DiscountBase(BaseModel):
         le=Decimal("1")
     )
     is_active: bool = True
+    expired_at: datetime
 
     @field_validator("promo_code")
     @classmethod
@@ -29,8 +30,19 @@ class DiscountBase(BaseModel):
             raise ValueError("Promo code cannot be blank")
         return value
 class DiscountCreate(DiscountBase):
-    """Request body for creating a discount."""
-    pass
+    """Request body for creating a discount and assigning it to recipes."""
+
+    recipe_ids: list[int] = Field(min_length=1)
+
+    @field_validator("recipe_ids")
+    @classmethod
+    def validate_recipe_ids(cls, value: list[int]) -> list[int]:
+        """Require distinct positive recipe IDs."""
+        if any(recipe_id <= 0 for recipe_id in value):
+            raise ValueError("Recipe IDs must be positive")
+        if len(value) != len(set(value)):
+            raise ValueError("Recipe IDs must be unique")
+        return value
 
 class DiscountUpdate(BaseModel):
     """Request body containing any discount fields to update."""
@@ -41,6 +53,7 @@ class DiscountUpdate(BaseModel):
         le=Decimal("1")
     )
     is_active: bool | None = None
+    expired_at: datetime | None = None
     
     @field_validator("promo_code")
     @classmethod
@@ -62,6 +75,8 @@ class DiscountResponse(BaseModel):
     rate: Decimal
     is_active: bool
     created_at: datetime
+    expired_at: datetime
+    recipe_ids: list[int]
 
     model_config = ConfigDict(from_attributes=True)
 

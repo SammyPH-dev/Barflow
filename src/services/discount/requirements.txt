@@ -1,0 +1,12 @@
+# Author: Jason
+
+# Runtime dependencies
+fastapi~=0.165.0
+uvicorn
+pydantic~=2.14.4
+SQLAlchemy==2.1.9
+PyMySQL
+
+# Test dependencies
+httpx
+pytest
