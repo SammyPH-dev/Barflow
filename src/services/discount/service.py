@@ -1,5 +1,6 @@
 """Database operations for discount records."""
 
+from datetime import datetime
 from typing import Optional
 
 from sqlalchemy import select
@@ -7,6 +8,16 @@ from sqlalchemy.orm import Session
 
 from .model import Discount, DiscountRecipe
 from .schema import DiscountCreate, DiscountUpdate
+from services.discount.model import Discount
+from services.discount.schema import DiscountCreate, DiscountUpdate
+from .model import Discount, DiscountRecipe
+from .schema import (
+    DiscountCreate,
+    DiscountUpdate,
+    DiscountValidateRequest,
+    DiscountValidateResponse
+)
+
 
 # Author: Jason
 
@@ -104,4 +115,35 @@ class DiscountService():
         db.commit()
         return True
 
+    def validate_discount(
+            self,
+            db: Session,
+            data: DiscountValidateRequest,
+    ) -> Optional[DiscountValidateResponse]:
+        """Return a valid discount and the requested recipes it applies to."""
+        stmt = select(Discount).where(Discount.promo_code == data.promo_code)
+        discount = db.scalar(stmt)
+
+        if discount is None or not discount.is_active:
+            return None
+
+        now = datetime.now(discount.expired_at.tzinfo)
+        if discount.expired_at <= now:
+            return None
+
+        assigned_recipe_ids = set(discount.recipe_ids)
+        eligible_recipe_ids = [
+            recipe_id
+            for recipe_id in data.recipe_ids
+            if recipe_id in assigned_recipe_ids
+        ]
+
+        if not eligible_recipe_ids:
+            return None
+
+        return DiscountValidateResponse(
+            id=discount.id,
+            rate=discount.rate,
+            eligible_recipe_ids=eligible_recipe_ids
+        )
 #

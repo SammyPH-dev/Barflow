@@ -5,6 +5,8 @@ import os
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
+from ..orders import model
+
 DATABASE_URL = os.getenv("DATABASE_URL")
 
 if not DATABASE_URL:
@@ -20,6 +22,8 @@ SessionLocal = sessionmaker(
     autoflush=False,
     bind=engine,
 )
+
+model.Base.metadata.create_all(engine)
 
 def get_db():
     """Yield a database session for one request and close it afterward."""
