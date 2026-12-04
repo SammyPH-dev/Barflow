@@ -3,7 +3,7 @@ import sys
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Column, Integer, Table, create_engine
+from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -29,13 +29,6 @@ def client(monkeypatch):
 
     from services.orders.base import Base
 
-    # A temporary employes tables is registered
-    employee_table = Table(
-        "employes",
-        Base.metadata,
-        Column("id", Integer, primary_key=True),
-    )
-
     # Static pol and check_same_thread=False lets FastAPI test client
     # use the in memory SQlite database across threads
     engine = create_engine(
@@ -60,7 +53,6 @@ def client(monkeypatch):
     finally:
         app.dependency_overrides.pop(database_module.get_db, None)
         Base.metadata.drop_all(bind=engine)
-        Base.metadata.remove(employee_table)
         engine.dispose()
         database_module.engine.dispose()
         for module_name in module_names:

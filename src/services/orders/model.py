@@ -41,9 +41,9 @@ class Order(Base):
     )
     
 
-    #Foreign keys linking to sibling domain tables
+    # User IDs belong to the login service, so this is not a local database FK.
     bartender_id: Mapped[Optional[int]] = mapped_column(
-        ForeignKey("employes.id", ondelete="SET NULL"),
+        Integer,
         nullable=True,
         index=True,
     )

@@ -4,7 +4,7 @@ from decimal import Decimal
 from unittest.mock import Mock
 
 import pytest
-from sqlalchemy import Column, Integer, Table, create_engine, text
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
 from services.orders.base import Base
@@ -26,11 +26,6 @@ def database_module(monkeypatch):
 
 @pytest.fixture
 def db_session():
-    employee_table = Table(
-        "employes",
-        Base.metadata,
-        Column("id", Integer, primary_key=True),
-    )
     engine = create_engine("sqlite:///:memory:")
 
     try:
@@ -39,7 +34,6 @@ def db_session():
             yield session
     finally:
         Base.metadata.drop_all(bind=engine)
-        Base.metadata.remove(employee_table)
         engine.dispose()
 
 
