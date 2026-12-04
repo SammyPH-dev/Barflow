@@ -9,8 +9,6 @@ import Sidebar from "../navigation/Sidebar";
 import type { PageProps } from "../navigation/pageProps";
 import "./RecommendationsPage.css";
 import {getDrinkImage} from "./DrinkImages";
-import margaritaImage from "../assets/margarita.png";
-import negroniImage from "../assets/negroni.png";
 
 /*
 Very unclean. I will clean it up later on. But for now, it is as it is
@@ -163,25 +161,6 @@ export default function RecommendationsPage({ activePage, onNavigate, accessToke
               price={Number(drink.base_price)}
             />
           ))}
-        </RecommendationSection>
-        {/* Temporary examples showing every DrinkCard prop. */}
-        <RecommendationSection
-          title="Card Preview"
-          description="Examples with images and prices."
-        >
-          <DrinkCard
-            name="Margarita"
-            description="Blanco tequila · triple sec · lime juice"
-            imageUrl={margaritaImage}
-            price={14}
-          />
-
-          <DrinkCard
-            name="Negroni"
-            description="Gin · Campari · red vermouth"
-            imageUrl={negroniImage}
-            price={15}
-          />
         </RecommendationSection>
       </main>
       <OrderCart 
