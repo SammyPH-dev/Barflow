@@ -1,7 +1,6 @@
 import DetailsPopup from "./DetailsPopup"
 import { formatDate, formatDecimalMoney, formatQuantity } from "../utils/format"
 import type { InventoryItem } from "../types"
-import editIcon from "../../assets/edit.svg"
 
 type IngredientDetailsProps = {
     item: InventoryItem
@@ -50,10 +49,6 @@ export default function IngredientDetails({ item, onClose }: IngredientDetailsPr
                 <div className="details__actions">
                     <button type="button" className="details__button" autoFocus onClick={onClose}>
                         Close
-                    </button>
-                    {/* TODO: enable when the page is connected to the inventory service (PATCH /ingredients, Manager only) */}
-                    <button type="button" className="details__icon-button" disabled title="Coming soon" aria-label="Edit the ingredient">
-                        <img src={editIcon} alt="" />
                     </button>
                 </div>
             </div>

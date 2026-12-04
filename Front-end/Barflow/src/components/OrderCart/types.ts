@@ -1,5 +1,4 @@
-//author: Jason Bussiere
-//date:2026-11-20
+//author: Jason
 
 export interface CartItem {
     id: string;

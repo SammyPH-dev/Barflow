@@ -1,10 +1,14 @@
 """SQLAlchemy engine, session factory, and request-scoped database dependency."""
 
+# Author: Jason
+
 import os
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import NullPool
+
+from ..discount import model
 
 DATABASE_URL=os.getenv("DATABASE_URL")
 
@@ -22,6 +26,8 @@ SessionLocal = sessionmaker(
         bind=engine,
 )
 
+model.Base.metadata.create_all(engine)
+
 def get_db():
     """Yield a database session for one request and close it afterward."""
     db=SessionLocal()
@@ -29,4 +35,3 @@ def get_db():
         yield db
     finally:
         db.close()
-        #

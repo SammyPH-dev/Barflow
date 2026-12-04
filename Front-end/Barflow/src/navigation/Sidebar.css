@@ -30,10 +30,10 @@
     color: white;
 }
 
-/* Keep the clicked navigation item highlighted in gold. */
+/* Keep the clicked navigation item highlighted in white. */
 .sidebar button.sidebar-active {
     background-color: #252a30;
-    color: #16191d;
+    color: white;
 }
 
 /* Give navigation icons a consistent size. */

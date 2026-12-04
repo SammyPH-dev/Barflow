@@ -15,10 +15,10 @@ services:
       environment:
         LOGIN_SERVICE_URL: "http://login:8001"
         INVENTORY_SERVICE_URL: "http://inventory:8002"
-        ORDER_SERVICE_URL: "http://orders:8003"
+        ORDERS_SERVICE_URL: "http://orders:8003"
         RECIPES_SERVICE_URL: "http://recipes:8004"
         RECOMMENDATIONS_SERVICE_URL: "http://recommender:8005"
-        DISCOUNT_ORDER_URL: "http://discount:8006"
+        DISCOUNT_SERVICE_URL: "http://discount:8006"
         JWT_SECRET_KEY: "${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in the root ..env file}"
       ports:
         - "8000:8000"
@@ -122,7 +122,7 @@ services:
       dockerfile: Dockerfile
     command:
       - uvicorn
-      - src.services.dicount.main:app
+      - src.services.discount.main:app
       - --host
       - 0.0.0.0
       - --port
