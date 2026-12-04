@@ -45,19 +45,6 @@ class DiscountBase(BaseModel):
     is_active: bool = True
     expired_at: datetime
 
-    @field_validator("promo_code")
-    @classmethod
-    def normalize_promo_code(cls, value: str) -> str:
-        """Trim a promo code and normalize it to uppercase."""
-        value = value.strip().upper()
-        if not value:
-            raise ValueError("Promo code cannot be blank")
-        return value
-class DiscountCreate(DiscountBase):
-    """Request body for creating a discount and assigning it to recipes."""
-
-    recipe_ids: list[int] = Field(min_length=1)
-
     @field_validator("recipe_ids")
     @classmethod
     def validate_recipe_ids(cls, value: list[int]) -> list[int]:
@@ -71,7 +58,7 @@ class DiscountCreate(DiscountBase):
 
     expired_at: datetime
 class DiscountCreate(DiscountBase):
-    """Request body for creating a discount and assigning it to recipes."""
+    """Request body for creating an expiring discount for selected recipes."""
 
     recipe_ids: RecipeIds = Field(min_length=1)
 

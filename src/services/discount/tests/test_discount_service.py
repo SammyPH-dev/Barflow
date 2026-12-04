@@ -109,10 +109,10 @@ def test_create_discount_persists_record(session_factory):
     with session_factory() as verification_session:
         stored = verification_session.get(Discount, discount_id)
 
-    assert stored is not None
-    assert stored.promo_code == "SAVE10"
-    assert stored.expired_at == datetime(2099, 1, 1)
-    assert stored.recipe_ids == [1]
+        assert stored is not None
+        assert stored.promo_code == "SAVE10"
+        assert stored.expired_at == datetime(2099, 1, 1)
+        assert stored.recipe_ids == [1]
 
 
 def test_fetch_discount_returns_none_for_missing_id(db):
@@ -134,20 +134,18 @@ def test_update_discount_changes_only_provided_fields(db):
     discount = service.create_discount(db, make_discount("ORIGINAL", is_active=True))
 
     assert discount is not None
+    new_expiry = datetime(2030, 1, 1)
     updated = service.update_discount(
         db,
         discount.id,
-        DiscountUpdate(
-            rate=Decimal("0.25"),
-            expired_at=datetime(2030, 1, 1),
-        ),
+        DiscountUpdate(rate=Decimal("0.25"), expired_at=new_expiry),
     )
 
     assert updated is not None
     assert updated.promo_code == "ORIGINAL"
     assert updated.rate == Decimal("0.25")
     assert updated.is_active is True
-    assert updated.expired_at == datetime(2030, 1, 1)
+    assert updated.expired_at == new_expiry
 
 
 def test_update_discount_returns_none_for_missing_id(db):

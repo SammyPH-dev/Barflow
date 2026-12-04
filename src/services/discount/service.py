@@ -7,10 +7,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .model import Discount, DiscountRecipe
-from .schema import DiscountCreate, DiscountUpdate
-from services.discount.model import Discount
-from services.discount.schema import DiscountCreate, DiscountUpdate
-from .model import Discount, DiscountRecipe
 from .schema import (
     DiscountCreate,
     DiscountUpdate,
@@ -48,7 +44,7 @@ class DiscountService():
         )
         db.add(discount)
         db.commit()
-        db.flush()
+        db.refresh(discount)
         return discount
     
     def fetch_discount(
@@ -132,7 +128,7 @@ class DiscountService():
             return None
 
         assigned_recipe_ids = set(discount.recipe_ids)
-        eligible_recipe_ids = [
+        eligible_recipe_ids: list[int] = [
             recipe_id
             for recipe_id in data.recipe_ids
             if recipe_id in assigned_recipe_ids

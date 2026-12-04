@@ -22,7 +22,6 @@ from .schema import (
 from .service import DiscountService
 
 
-
 router = APIRouter(prefix="/api/v1/discounts", tags=["discount"])
 discount_service=DiscountService()
 
