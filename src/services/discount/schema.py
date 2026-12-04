@@ -7,9 +7,8 @@ from typing import Annotated
 from pydantic import AfterValidator, ConfigDict, Field, StringConstraints
 from pydantic import BaseModel
 
-<<<<<<< Updated upstream
+# Author: Jason
 
-=======
 # Author: Jason
 
 PromoCode = Annotated[
@@ -32,7 +31,6 @@ RecipeIds = Annotated[
     Field(min_length=1),
     AfterValidator(validate_unique_recipe_ids),
 ]
->>>>>>> Stashed changes
 class DiscountBase(BaseModel):
     """Shared validated fields for creating a discount."""
 
@@ -45,7 +43,7 @@ class DiscountBase(BaseModel):
         le=Decimal("1")
     )
     is_active: bool = True
-<<<<<<< Updated upstream
+    expired_at: datetime
 
     @field_validator("promo_code")
     @classmethod
@@ -56,16 +54,27 @@ class DiscountBase(BaseModel):
             raise ValueError("Promo code cannot be blank")
         return value
 class DiscountCreate(DiscountBase):
-    """Request body for creating a discount."""
-    pass
+    """Request body for creating a discount and assigning it to recipes."""
 
-=======
+    recipe_ids: list[int] = Field(min_length=1)
+
+    @field_validator("recipe_ids")
+    @classmethod
+    def validate_recipe_ids(cls, value: list[int]) -> list[int]:
+        """Require distinct positive recipe IDs."""
+        if any(recipe_id <= 0 for recipe_id in value):
+            raise ValueError("Recipe IDs must be positive")
+        if len(value) != len(set(value)):
+            raise ValueError("Recipe IDs must be unique")
+        return value
+
+
     expired_at: datetime
 class DiscountCreate(DiscountBase):
     """Request body for creating a discount and assigning it to recipes."""
 
     recipe_ids: RecipeIds = Field(min_length=1)
->>>>>>> Stashed changes
+
 class DiscountUpdate(BaseModel):
     """Request body containing any discount fields to update."""
     promo_code: PromoCode | None = Field(min_length=1, max_length=50, default = None)
@@ -75,7 +84,7 @@ class DiscountUpdate(BaseModel):
         le=Decimal("1")
     )
     is_active: bool | None = None
-<<<<<<< Updated upstream
+    expired_at: datetime | None = None
     
     @field_validator("promo_code")
     @classmethod
@@ -90,9 +99,9 @@ class DiscountUpdate(BaseModel):
         return value
 
 
-=======
+
     expired_at: datetime | None = None
->>>>>>> Stashed changes
+
 class DiscountResponse(BaseModel):
     """Serialized discount returned by the API."""
     id: int
@@ -100,6 +109,8 @@ class DiscountResponse(BaseModel):
     rate: Decimal
     is_active: bool
     created_at: datetime
+    expired_at: datetime
+    recipe_ids: list[int]
 
     model_config = ConfigDict(from_attributes=True)
 
