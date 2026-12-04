@@ -45,18 +45,6 @@ class DiscountBase(BaseModel):
     is_active: bool = True
     expired_at: datetime
 
-    @field_validator("recipe_ids")
-    @classmethod
-    def validate_recipe_ids(cls, value: list[int]) -> list[int]:
-        """Require distinct positive recipe IDs."""
-        if any(recipe_id <= 0 for recipe_id in value):
-            raise ValueError("Recipe IDs must be positive")
-        if len(value) != len(set(value)):
-            raise ValueError("Recipe IDs must be unique")
-        return value
-
-
-    expired_at: datetime
 class DiscountCreate(DiscountBase):
     """Request body for creating an expiring discount for selected recipes."""
 
@@ -73,22 +61,6 @@ class DiscountUpdate(BaseModel):
     is_active: bool | None = None
     expired_at: datetime | None = None
     
-    @field_validator("promo_code")
-    @classmethod
-    def normalize_promo_code(cls, value: str | None) -> str | None:
-        """Normalize a supplied promo code, preserving ``None`` for omitted data."""
-        if value is None:
-            return None
-        
-        value = value.strip().upper()
-        if not value:
-            raise ValueError("Promo code cannot be blank")
-        return value
-
-
-
-    expired_at: datetime | None = None
-
 class DiscountResponse(BaseModel):
     """Serialized discount returned by the API."""
     id: int
