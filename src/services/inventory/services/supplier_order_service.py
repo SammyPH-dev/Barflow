@@ -25,9 +25,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from ..models import (
-    Ingredient, LigneSupplierOrder, LotStock, MovementType, SupplierOrder, SupplierOrderStatus,
+    LigneSupplierOrder, LotStock, MovementType, SupplierOrder, SupplierOrderStatus,
 )
-from . import movement_service
+from . import ingredient_service, movement_service
 from .errors import NotFoundError
 
 # Money is rounded to the cent
@@ -85,7 +85,7 @@ def create_order(session, data, manager_id, today=None):
     if today is None:
         today = date.today()
 
-    ingredients = load_ingredients(session, data)
+    ingredients = ingredient_service.load_ingredients(session, [line.ingredient_id for line in data.lines])
 
     # the lines are saved sorted by ingredient name, so they are always returned in that order
     # lower() so the sort ignores the case, like MariaDB does
@@ -122,23 +122,6 @@ def create_order(session, data, manager_id, today=None):
 
 
 # private helpers of this module
-
-
-def load_ingredients(session, data):
-    """Loads the ingredients of the order lines as {id: Ingredient}.
-
-    Raises NotFoundError if a line uses an ingredient that does not exist.
-    """
-    wanted_ids = {line.ingredient_id for line in data.lines}
-
-    query = select(Ingredient).where(Ingredient._id.in_(wanted_ids))
-    ingredients = {ingredient._id: ingredient for ingredient in session.scalars(query)}
-
-    missing = wanted_ids - set(ingredients)
-    if missing:
-        raise NotFoundError(f'Unknown ingredient(s): {sorted(missing)}.')
-
-    return ingredients
 
 
 def unit_price(ingredient):
