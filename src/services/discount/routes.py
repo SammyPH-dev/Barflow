@@ -4,13 +4,6 @@
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-
-from .database_connector import get_db
-from .schema import DiscountCreate, DiscountResponse, DiscountUpdate
-from .service import DiscountService
-from services.discount.database_connector import get_db
-from services.discount.schema import DiscountCreate, DiscountResponse, DiscountUpdate
-from services.discount.service import DiscountService
 from .database_connector import get_db
 from .schema import (
     DiscountCreate,
