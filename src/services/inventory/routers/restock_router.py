@@ -18,7 +18,7 @@ from ..database_connection import get_session
 from ..permissions import manager_required
 from ..schemas.supplier_order import SupplierOrderDbSchema
 from ..services import supplier_order_service
-from .router_utils import date_json, error_response, money_json, quantity_json, unit_price_json
+from .router_utils import error_response, money_json, quantity_json, unit_price_json
 
 router = APIRouter(tags=['restock'])
 

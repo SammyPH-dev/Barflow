@@ -25,9 +25,9 @@ from decimal import Decimal
 
 from sqlalchemy import func, select
 
-from ..models import Ingredient, LotStock, MovementType, StockMovement
-from . import movement_service, stock_service
-from .errors import InvalidOperationError, NotFoundError
+from ..models import LotStock, MovementType, StockMovement
+from . import ingredient_service, movement_service, stock_service
+from .errors import InvalidOperationError
 
 
 def deduct(session, data, user_id=None, today=None):
@@ -59,7 +59,7 @@ def deduct(session, data, user_id=None, today=None):
 
     # loads what it needs
     ingredient_ids = sorted(item.ingredient_id for item in data.items)
-    ingredients = load_ingredients(session, ingredient_ids)
+    ingredients = ingredient_service.load_ingredients(session, ingredient_ids)
     lots_by_ingredient = load_and_lock_lots(session, ingredient_ids, today)
     available = compute_available(ingredient_ids, lots_by_ingredient)
 
@@ -107,7 +107,7 @@ def return_items(session, data, user_id=None):
 
     # checks what the order still holds from each lot, for each ingredient
     ingredient_ids = sorted(item.ingredient_id for item in data.items)
-    load_ingredients(session, ingredient_ids)
+    ingredient_service.load_ingredients(session, ingredient_ids)
     taken = get_taken_by_lot(session, data.order_id, ingredient_ids)
 
     # checks that an order will not give back more than it took
@@ -187,19 +187,6 @@ def press_already_processed(session, button_press_id, movement_type):
         StockMovement._type == movement_type,
     ).limit(1)
     return session.execute(query).first() is not None
-
-
-def load_ingredients(session, ingredient_ids):
-    # Loads the ingredients of the order as {id: Ingredient}
-    # NotFoundError if one is missing
-    query = select(Ingredient).where(Ingredient._id.in_(ingredient_ids))
-    ingredients = {ingredient._id: ingredient for ingredient in session.scalars(query)}
-
-    missing = set(ingredient_ids) - set(ingredients)
-    if missing:
-        raise NotFoundError(f'Unknown ingredient(s): {sorted(missing)}.')
-
-    return ingredients
 
 
 def load_and_lock_lots(session, ingredient_ids, today):

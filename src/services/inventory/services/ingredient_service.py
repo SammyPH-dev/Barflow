@@ -103,6 +103,26 @@ def update_ingredient(session, ingredient_id, data):
     return ingredient
 
 
+def load_ingredients(session, ingredient_ids):
+    """Loads the ingredients with these ids as {id: Ingredient}.
+
+    Used by the client orders (deductions and returns) and the supplier orders.
+
+    Raises:
+        NotFoundError: If one of the ids is not an existing ingredient.
+    """
+    wanted_ids = set(ingredient_ids)
+
+    query = select(Ingredient).where(Ingredient._id.in_(wanted_ids))
+    ingredients = {ingredient._id: ingredient for ingredient in session.scalars(query)}
+
+    missing = wanted_ids - set(ingredients)
+    if missing:
+        raise NotFoundError(f'Unknown ingredient(s): {sorted(missing)}.')
+
+    return ingredients
+
+
 def name_is_taken(session, name, exclude_id=None):
     """
     True if another ingredient already uses this name.
