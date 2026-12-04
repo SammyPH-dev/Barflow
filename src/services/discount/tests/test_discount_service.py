@@ -1,3 +1,4 @@
+from datetime import datetime
 from decimal import Decimal
 from unittest.mock import MagicMock
 
@@ -8,10 +9,10 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from services.discount.base import Base
-from services.discount.model import Discount
-from services.discount.schema import DiscountCreate, DiscountUpdate
-from services.discount.service import DiscountService
+from ..base import Base
+from ...discount.model import Discount
+from ...discount.schema import DiscountCreate, DiscountUpdate
+from ...discount.service import DiscountService
 
 #
 @pytest.fixture
@@ -56,11 +57,19 @@ def client(session_factory, monkeypatch):
         app.dependency_overrides.pop(get_db, None)
 
 
-def make_discount(promo_code="SAVE10", rate=Decimal("0.10"), is_active=True):
+def make_discount(
+    promo_code="SAVE10",
+    rate=Decimal("0.10"),
+    is_active=True,
+    expired_at=datetime(2099, 1, 1),
+    recipe_ids=(1,),
+):
     return DiscountCreate(
         promo_code=promo_code,
         rate=rate,
         is_active=is_active,
+        expired_at=expired_at,
+        recipe_ids=list(recipe_ids),
     )
 
 
@@ -101,8 +110,10 @@ def test_create_discount_persists_record(session_factory):
     with session_factory() as verification_session:
         stored = verification_session.get(Discount, discount_id)
 
-    assert stored is not None
-    assert stored.promo_code == "SAVE10"
+        assert stored is not None
+        assert stored.promo_code == "SAVE10"
+        assert stored.expired_at == datetime(2099, 1, 1)
+        assert stored.recipe_ids == [1]
 
 
 def test_fetch_discount_returns_none_for_missing_id(db):
@@ -124,16 +135,18 @@ def test_update_discount_changes_only_provided_fields(db):
     discount = service.create_discount(db, make_discount("ORIGINAL", is_active=True))
 
     assert discount is not None
+    new_expiry = datetime(2030, 1, 1)
     updated = service.update_discount(
         db,
         discount.id,
-        DiscountUpdate(rate=Decimal("0.25")),
+        DiscountUpdate(rate=Decimal("0.25"), expired_at=new_expiry),
     )
 
     assert updated is not None
     assert updated.promo_code == "ORIGINAL"
     assert updated.rate == Decimal("0.25")
     assert updated.is_active is True
+    assert updated.expired_at == new_expiry
 
 
 def test_update_discount_returns_none_for_missing_id(db):
@@ -160,13 +173,20 @@ def test_discount_api_crud_contract(client):
 
     created_response = client.post(
         collection_url,
-        json={"promo_code": "  api10 ", "rate": "0.10"},
+        json={
+            "promo_code": "  api10 ",
+            "rate": "0.10",
+            "expired_at": "2099-01-01T00:00:00",
+            "recipe_ids": [1, 2],
+        },
     )
     assert created_response.status_code == 201
     created = created_response.json()
     assert created["promo_code"] == "API10"
     assert created["is_active"] is True
     assert created["created_at"]
+    assert created["expired_at"] == "2099-01-01T00:00:00"
+    assert created["recipe_ids"] == [1, 2]
 
     discount_id = created["id"]
     assert client.get(f"/api/v1/discounts/{discount_id}").status_code == 200

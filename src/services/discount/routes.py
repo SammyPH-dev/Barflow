@@ -3,11 +3,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-<<<<<<< Updated upstream
-from services.discount.database_connector import get_db
-from services.discount.schema import DiscountCreate, DiscountResponse, DiscountUpdate
-from services.discount.service import DiscountService
-=======
 from .database_connector import get_db
 from .schema import (
     DiscountCreate,
@@ -17,7 +12,6 @@ from .schema import (
     DiscountValidateResponse,
 )
 from .service import DiscountService
->>>>>>> Stashed changes
 
 
 router = APIRouter(prefix="/api/v1/discounts", tags=["discount"])

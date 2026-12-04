@@ -7,18 +7,19 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    ForeignKey,
     Integer,
     Numeric,
     String,
     func,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from services.discount.base import Base
+from .base import Base
 
 
 class Discount(Base):
-    """Persist a normalized promo code, rate, active flag, and creation time.
+    """Persist a promo code, its rate, expiry, and eligible recipe IDs.
 
     The database constraint requires the discount rate to be greater than zero
     and no greater than one.
@@ -43,5 +44,28 @@ class Discount(Base):
         server_default=func.now(),
         nullable=False,
     )
+    expired_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
-#
+    items: Mapped[list["DiscountRecipe"]] = relationship(
+        back_populates="discount",
+        cascade="all, delete-orphan",
+    )
+
+    @property
+    def recipe_ids(self) -> list[int]:
+        """Return the recipe IDs assigned to this discount."""
+        return [item.recipe_id for item in self.items]
+
+
+class DiscountRecipe(Base):
+    """Associate a discount with a recipe ID owned by another service."""
+
+    __tablename__ = "discount_recipes"
+
+    discount_id: Mapped[int] = mapped_column(
+        ForeignKey("discounts.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    recipe_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+
+    discount: Mapped[Discount] = relationship(back_populates="items")

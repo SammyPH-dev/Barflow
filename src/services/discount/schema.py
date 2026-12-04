@@ -48,10 +48,11 @@ class DiscountBase(BaseModel):
         le=Decimal("1")
     )
     is_active: bool = True
+    expired_at: datetime
 
 
 class DiscountCreate(DiscountBase):
-    """Request body for creating a discount and assigning it to recipes."""
+    """Request body for creating an expiring discount for selected recipes."""
 
     recipe_ids: RecipeIds = Field(min_length=1)
 
@@ -73,6 +74,8 @@ class DiscountResponse(BaseModel):
     rate: Decimal
     is_active: bool
     created_at: datetime
+    expired_at: datetime
+    recipe_ids: list[int]
 
     model_config = ConfigDict(from_attributes=True)
 

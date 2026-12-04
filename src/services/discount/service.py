@@ -6,10 +6,6 @@ from typing import Optional
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-<<<<<<< Updated upstream
-from services.discount.model import Discount
-from services.discount.schema import DiscountCreate, DiscountUpdate
-=======
 from .model import Discount, DiscountRecipe
 from .schema import (
     DiscountCreate,
@@ -17,7 +13,6 @@ from .schema import (
     DiscountValidateRequest,
     DiscountValidateResponse
 )
->>>>>>> Stashed changes
 
 
 class DiscountService():
@@ -38,11 +33,16 @@ class DiscountService():
         discount = Discount(
             rate=data.rate,
             promo_code=data.promo_code,
-            is_active=data.is_active
+            is_active=data.is_active,
+            expired_at=data.expired_at,
+            items=[
+                DiscountRecipe(recipe_id=recipe_id)
+                for recipe_id in data.recipe_ids
+            ],
         )
         db.add(discount)
         db.commit()
-        db.flush()
+        db.refresh(discount)
         return discount
     
     def fetch_discount(
@@ -85,6 +85,8 @@ class DiscountService():
         if data.is_active is not None:
             discount.is_active=data.is_active
 
+        if data.expired_at is not None:
+            discount.expired_at = data.expired_at
 
         db.add(discount)
         db.commit()
@@ -124,7 +126,7 @@ class DiscountService():
             return None
 
         assigned_recipe_ids = set(discount.recipe_ids)
-        eligible_recipe_ids = [
+        eligible_recipe_ids: list[int] = [
             recipe_id
             for recipe_id in data.recipe_ids
             if recipe_id in assigned_recipe_ids
