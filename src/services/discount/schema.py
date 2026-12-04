@@ -50,7 +50,10 @@ class DiscountBase(BaseModel):
     is_active: bool = True
     expired_at: datetime
 
+<<<<<<< Updated upstream
 
+=======
+>>>>>>> Stashed changes
 class DiscountCreate(DiscountBase):
     """Request body for creating an expiring discount for selected recipes."""
 
@@ -66,7 +69,11 @@ class DiscountUpdate(BaseModel):
     )
     is_active: bool | None = None
     expired_at: datetime | None = None
+<<<<<<< Updated upstream
     
+=======
+
+>>>>>>> Stashed changes
 class DiscountResponse(BaseModel):
     """Serialized discount returned by the API."""
     id: int
