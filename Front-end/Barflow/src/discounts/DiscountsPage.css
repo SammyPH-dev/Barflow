@@ -1,3 +1,13 @@
+:root {
+    --discount-bg: #1a1d22;
+    --discount-border: #27272a;
+    --discount-text-muted: #a1a1aa;
+    --discount-surface: #23272b;
+    --discount-surface-hover: #343a43;
+    --discount-accent: #f6c364;
+    --discount-text: #ffffff;
+    }
+
 /* Position the sidebar and the page content side by side. */
 .discounts-layout {
     display: flex;
@@ -10,3 +20,173 @@
     flex: 1;
     min-width: 0;
 }
+
+.discount-form-section {
+    max-width: 720px;
+    margin-bottom: 40px;
+}
+
+.discount-form {
+    display: grid;
+    gap: 16px;
+}
+
+.discount-form__field {
+    display: grid;
+    gap: 6px;
+}
+
+.discount-form__field input {
+    width: 100%;
+    max-width: 360px;
+    padding: 8px;
+}
+
+.discount-form__active,
+.discount-form__recipe {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.discount-form__recipes {
+    display: grid;
+    gap: 8px;
+    max-height: 240px;
+    overflow-y: auto;
+    padding: 12px;
+}
+
+.discount-form button,
+.discounts-page__error button {
+    width: fit-content;
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 2px solid var(--discount-border);
+}
+
+.discounts-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    max-width: 720px;
+}
+
+.discounts-list__item {
+    position: relative;
+}
+
+.discounts-list__expired-mark {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 48px;
+    height: 48px;
+    color: #ef4444;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, -50%) scale(0.8);
+    transition: opacity 150ms ease, transform 150ms ease;
+}
+
+.discounts-list__item--expired:hover .discounts-list__expired-mark,
+.discounts-list__item--expired:focus-within .discounts-list__expired-mark {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(1);
+}
+
+.discounts-list__item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: min(100%, 260px);
+    min-height: 112px;
+    padding: 12px;
+    border: 1px solid var(--discount-border);
+    border-radius: 8px;
+    background: var(--discount-surface-hover);
+}
+
+.discounts-list__details {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 4px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    text-align: left;
+}
+
+.discounts-list__delete {
+    display: grid;
+    flex: 0 0 36px;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.discounts-list__delete:disabled {
+    cursor: wait;
+    opacity: 0.6;
+}
+
+.discount-form__field input:is(:hover, :focus-visible),
+.discount-form__active input:is(:hover, :focus-visible),
+.discount-form__recipe input:is(:hover, :focus-visible),
+.discount-form button:is(:hover, :focus-visible),
+.discounts-page__error button:is(:hover, :focus-visible),
+.discounts-list__item:is(:hover, :focus-within),
+.discounts-list__delete:is(:hover, :focus-visible) {
+    border-color: var(--discount-accent);
+}
+
+.discounts-list__details:focus-visible,
+.discounts-list__delete:focus-visible {
+    outline: 2px solid var(--discount-accent);
+    outline-offset: 2px;
+}
+
+.discount-form__active input[type="checkbox"]:is(:hover, :focus-visible),
+.discount-form__recipe input[type="checkbox"]:is(:hover, :focus-visible) {
+    outline: 1px solid var(--discount-accent);
+    outline-offset: 2px;
+}
+
+.discounts-page__error {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.discount-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: rgb(0 0 0 / 50%);
+}
+
+.discount-modal {
+    width: min(100%, 480px);
+    padding: 24px;
+    border-radius: 12px;
+    background: var(--discount-bg);
+    color: var(--discount-text);
+}
+
+
+
+

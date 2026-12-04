@@ -1,28 +1,120 @@
 """Business logic for order, order-item, pricing, and total calculations."""
 
+import os
 from typing import Optional
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Header, status
+import httpx
+from pydantic import ValidationError
 from sqlalchemy import select
 
+from .schema import DiscountValidationResponse, RecipePriceResponse
+
 from .model import Order, OrderItem, OrderStatus, Order
-from .schema import ApplyDiscountRequest, OrderCreate, OrderItemCreate, OrderStatusUpdate, OrderitemUpdate
+from .schema import OrderCreate, OrderItemCreate, OrderStatusUpdate, OrderitemUpdate
 from sqlalchemy.orm import Session
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
-MOCK_RECIPES_PRICES: dict[int, Decimal] = {
-    1: Decimal("10.00"),
-    2: Decimal("12.50")
-}
+def lookup_discount(
+        promo_code: str,
+        recipe_ids: list[int],
+        authorization: str,
+    ) -> DiscountValidationResponse:
+    gateway_url = os.getenv("GATEWAY_URL")
 
-MOCK_DISCOUNTS = {
-    "SAVE10": Decimal("0.10"),
-    "SAVE15": Decimal("0.15")
-}
+    if not gateway_url:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Recipe service unavailable",
+        )
 
-def lookup_recipe_price(recipe_id: int) -> Optional[Decimal]:
-    return MOCK_RECIPES_PRICES.get(recipe_id)
+    try:
+        response = httpx.post(
+            f"{gateway_url}/api/v1/discounts/validate",
+            json={"promo_code": promo_code, "recipe_ids": recipe_ids},
+            headers={"Authorization":authorization},
+            timeout=10,
+        )
+    except httpx.RequestError as error:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Discount service unavailable"
+        )
 
+    if response.status_code == 400:
+        raise HTTPException(400, detail=response.json().get("detail", "Invalid promo code"))
+    if response.status_code in (401, 403):
+        raise HTTPException(response.status_code, detail="Discount access denied")
+    if response.status_code >= 400:
+        raise HTTPException(502, detail="Unable to validate promo code")
+
+    try:
+        return DiscountValidationResponse.model_validate(response.json())
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Discount service returned an invalid response"
+        ) from error
+
+
+def lookup_recipe_prices(
+    recipe_ids: list[int],
+    authorization: str,
+) -> dict[int, Decimal]:
+    """Fetch prices for multiple recipes in one request through the gateway."""
+    recipe_ids = list(dict.fromkeys(recipe_ids))
+    if not recipe_ids:
+        return {}
+
+    gateway_url = os.getenv("GATEWAY_URL")
+    if not gateway_url:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Recipe service unavailable",
+        )
+
+    try:
+        response = httpx.get(
+            f"{gateway_url}/api/v1/recipes",
+            params=[("recipe_ids", recipe_id) for recipe_id in recipe_ids],
+            headers={"Authorization": authorization},
+            timeout=10,
+        )
+    except httpx.RequestError as error:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Recipe service unavailable",
+        ) from error
+
+    if response.status_code in (401, 403):
+        raise HTTPException(response.status_code, detail="Recipe access denied")
+    if response.status_code >= 400:
+        raise HTTPException(status_code=502, detail="Unable to fetch recipe")
+
+    try:
+        recipes = response.json()
+        if not isinstance(recipes, list):
+            raise ValueError("Expected a recipe list")
+
+        parsed_recipes = [
+            RecipePriceResponse.model_validate(recipe)
+            for recipe in recipes
+        ]
+        return {
+            recipe.recipe_id: recipe.base_price
+            for recipe in parsed_recipes
+        }
+    except (ValueError, TypeError, ValidationError, InvalidOperation) as error:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Recipe service returned an invalid response",
+        ) from error
+
+
+def lookup_recipe_price(recipe_id: int, authorization: str) -> Optional[Decimal]:
+    """Fetch one recipe price using the bulk recipe endpoint."""
+    return lookup_recipe_prices([recipe_id], authorization).get(recipe_id)
+    
 class OrderService():
     """Perform order and order-item operations using a SQLAlchemy session."""
 
@@ -30,34 +122,52 @@ class OrderService():
         pass
 
     # crud operations
-    def create_order(self, db: Session, data: OrderCreate) -> Optional[Order]:
+    def create_order(
+        self,
+        db: Session,
+        data: OrderCreate,
+        authorization: str = Header(...),
+        *,
+        bartender_id: int,
+    ) -> Optional[Order]:
         """Create an order and its initial items, then calculate its totals.
 
-        Recipe prices and promo-code rates currently come from module-level
-        mock data. Invalid promo codes raise HTTP 400; unknown recipe IDs raise
-        HTTP 404. The created order is returned, or ``None`` for missing data.
+        Recipe prices and promo-code validation are retrieved from their
+        respective services. The created order is returned, or ``None`` for
+        missing data.
         """
         if data is None:
             return None
 
-        promo_code = data.promo_code.strip().upper() if data.promo_code else None
-        if data.promo_code is not None and (
-            not promo_code or promo_code not in MOCK_DISCOUNTS
-        ):
-            raise HTTPException(status_code=400, detail="Invalid promo code")
+        recipe_ids = list(dict.fromkeys(
+            item_data.recipes_id
+            for item_data in data.items
+        ))
+        recipe_prices = lookup_recipe_prices(recipe_ids, authorization)
 
         priced_items = []
         for item_data in data.items:
-            unit_price = lookup_recipe_price(item_data.recipes_id)
+            unit_price = recipe_prices.get(item_data.recipes_id)
             if unit_price is None:
                 raise HTTPException(
-                    status_code=404,
+                    status_code=status.HTTP_404_NOT_FOUND,
                     detail=f"Recipe {item_data.recipes_id} not found",
                 )
             priced_items.append((item_data, unit_price))
-        
+
+        promo_code = (
+            data.promo_code.strip().upper()
+            if data.promo_code is not None
+            else None
+        )
+        if data.promo_code is not None and not promo_code:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Promo code cannot be blank",
+            )
+        discount=None
         order = Order(
-            bartender_id=None,
+            bartender_id=bartender_id,
             table_number=data.table_number,
             status=OrderStatus.OPEN,
             subtotal=Decimal("0.00"),
@@ -68,6 +178,14 @@ class OrderService():
             total_amount=Decimal("0.00"),
             notes=data.notes,
         )
+        if promo_code:
+            recipe_ids = list(dict.fromkeys(item.recipes_id for item in data.items))
+            if not recipe_ids:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Add an item before applying a promo code"
+                )
+            discount = lookup_discount(promo_code, recipe_ids, authorization)
 
         db.add(order)
         db.flush()
@@ -85,15 +203,10 @@ class OrderService():
             )
 
         self.recalculate_totals(db, order)
-        if promo_code:
-            self.apply_discount(
-                db,
-                order,
-                ApplyDiscountRequest(promo_code=promo_code),
-            )
-        else:
-            db.commit()
-            db.refresh(order)
+        if discount is not None:
+            self.apply_discount(db, order, discount)
+        db.commit()
+        db.refresh(order)
 
         return order
 
@@ -148,6 +261,7 @@ class OrderService():
         db:Session,
         order_id:int,
         items: list[OrderItemCreate],
+        authorization: str = Header(...)
     ) -> Optional[list[OrderItem]]:
         """Add one or more items to an existing order and recalculate totals.
 
@@ -161,7 +275,7 @@ class OrderService():
         created_items=[]
 
         for item_data in items:
-            unit_price=lookup_recipe_price(item_data.recipes_id)
+            unit_price=lookup_recipe_price(item_data.recipes_id, authorization)
             if unit_price is None:
                 return None
 
@@ -228,28 +342,27 @@ class OrderService():
             self,
             db:Session,
             order:Order,
-            discount:ApplyDiscountRequest,
-    ) -> bool:
+            discount:DiscountValidationResponse,
+    ) -> None:
         """Apply a known promo-code rate to an order and update its total.
 
         Returns ``False`` if the promo code is not in the service's mock data.
         """
-
-        rate= MOCK_DISCOUNTS.get(discount.promo_code.strip().upper())
-        
-        if rate is None:
-            return False
-
-        order.discount_amount = (order.subtotal * rate).quantize(
+        eligible_ids= set(discount.eligible_recipe_ids)
+        eligible_subtotal = sum(
+            (
+                item.line_total
+                for item in order.items
+                if item.recipes_id in eligible_ids
+            ),
+            start=Decimal("0.00")
+        )
+        order.discount_id= discount.id
+        order.discount_amount=(eligible_subtotal * discount.rate).quantize(
             Decimal("0.01"),
             rounding=ROUND_HALF_UP,
         )
-
         self.recalculate_totals(db, order)
-        db.commit()
-        db.refresh(order)
-        return True
-        
 
     def recalculate_totals(self, db:Session, order:Order):
         """Recompute the order subtotal and total from its current items."""

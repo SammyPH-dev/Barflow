@@ -1,11 +1,26 @@
 """HTTP routes for creating and managing discounts."""
 
+# Author: Jason
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from .database_connector import get_db
+from .schema import DiscountCreate, DiscountResponse, DiscountUpdate
+from .service import DiscountService
 from services.discount.database_connector import get_db
 from services.discount.schema import DiscountCreate, DiscountResponse, DiscountUpdate
 from services.discount.service import DiscountService
+from .database_connector import get_db
+from .schema import (
+    DiscountCreate,
+    DiscountResponse,
+    DiscountUpdate,
+    DiscountValidateRequest,
+    DiscountValidateResponse,
+)
+from .service import DiscountService
+
 
 
 router = APIRouter(prefix="/api/v1/discounts", tags=["discount"])
@@ -65,4 +80,21 @@ async def delete_discount(discount_id: int, db:Session=Depends(get_db)):
         raise HTTPException(status_code=404, detail="Discount not found")
     return deleted
 
-#
+# Validate
+@router.post("/validate", response_model=DiscountValidateResponse)
+async def validate_discount(
+    data: DiscountValidateRequest,
+    db:Session = Depends(get_db),
+    ) -> DiscountValidateResponse:
+    discount=discount_service.validate_discount(db, data)
+
+    if discount is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "Promo code is invalid, inactive, expired, or not applicable "
+                "to the requested recipes."
+            ),
+        )
+    return discount
+    

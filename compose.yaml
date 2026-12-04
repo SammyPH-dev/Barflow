@@ -18,7 +18,7 @@ services:
         ORDER_SERVICE_URL: "http://orders:8003"
         RECIPES_SERVICE_URL: "http://recipes:8004"
         RECOMMENDATIONS_SERVICE_URL: "http://recommender:8005"
-        DISCOUNT_ORDER_URL: "http://discount:8006"
+        DISCOUNT_SERVICE_URL: "http://discount:8006"
         JWT_SECRET_KEY: "${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in the root ..env file}"
       ports:
         - "8000:8000"
@@ -42,8 +42,8 @@ services:
       - --port
       - "8001"
     environment:
-      JWT_SECRET_KEY: "${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in the root .env file}"
       DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL in the root .env file}"
+      JWT_SECRET_KEY: "${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in the root ..env file}"
       GATEWAY_URL: "http://gateway:8000"
     ports:
       - "8001:8001"
@@ -60,7 +60,6 @@ services:
       - --port
       - "8002"
     environment:
-      JWT_SECRET_KEY: "${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in the root .env file}"
       DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL in the root .env file}"
       GATEWAY_URL: "http://gateway:8000"
     ports:
@@ -78,7 +77,6 @@ services:
       - --port
       - "8003"
     environment:
-      JWT_SECRET_KEY: "${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in the root .env file}"
       DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL in the root .env file}"
       GATEWAY_URL: "http://gateway:8000"
     ports:
@@ -96,8 +94,8 @@ services:
       - --port
       - "8004"
     environment:
-      JWT_SECRET_KEY: "${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in the root .env file}"
       DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL in the root .env file}"
+      GATEWAY_URL: "http://gateway:8000"
     ports:
       - "8004:8004"
 
@@ -113,7 +111,6 @@ services:
       - --port
       - "8005"
     environment:
-      JWT_SECRET_KEY: "${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in the root .env file}"
       DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL in the root .env file}"
       GATEWAY_URL: "http://gateway:8000"
     ports:
@@ -125,13 +122,12 @@ services:
       dockerfile: Dockerfile
     command:
       - uvicorn
-      - src.services.dicount.main:app
+      - src.services.discount.main:app
       - --host
       - 0.0.0.0
       - --port
       - "8006"
     environment:
-      JWT_SECRET_KEY: "${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in the root .env file}"
       DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL in the root .env file}"
       GATEWAY_URL: "http://gateway:8000"
     ports:
