@@ -37,6 +37,12 @@ class OrderItemResponse(OrderItemBase):
     line_total: Decimal
     model_config = ConfigDict(from_attributes=True)
 
+class RecipePriceResponse(BaseModel):
+    """Price fields read from the recipe service."""
+
+    recipe_id: int = Field(gt=0)
+    base_price: Decimal = Field(ge=Decimal("0"))
+
 # Order Schemas
 
 class OrderCreate(BaseModel):
@@ -75,4 +81,8 @@ class OrderResponse(BaseModel):
     updated_at:datetime
     items:List[OrderItemResponse] = Field(default_factory=list)
     model_config=ConfigDict(from_attributes=True)
+class DiscountValidationResponse(BaseModel):
+    id: int
+    rate: Decimal
+    eligible_recipe_ids: list[int]
 

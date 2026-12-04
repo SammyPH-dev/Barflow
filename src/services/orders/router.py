@@ -1,6 +1,6 @@
 """HTTP endpoints for orders and their line items."""
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Header, status
 from .model import OrderItem
 from .schema import OrderCreate, OrderItemCreate, OrderItemResponse, OrderResponse, OrderStatusUpdate, \
     OrderitemUpdate
@@ -23,13 +23,23 @@ order_service=OrderService()
     response_model=OrderResponse,
     status_code=status.HTTP_201_CREATED,
 )
-async def create_order(data:OrderCreate, db:Session = Depends(get_db)):
+async def create_order(
+    data:OrderCreate,
+    db:Session = Depends(get_db),
+    authorization: str = Header(...),
+    bartender_id: int = Header(..., alias="X-User-Id")
+):
     """Create an order with its initial items and return HTTP 201.
 
     Raises:
         HTTPException: If order data is missing or a referenced recipe is unknown.
     """
-    order = order_service.create_order(db, data)
+    order = order_service.create_order(
+        db,
+        data,
+        authorization,
+        bartender_id=bartender_id,
+    )
     if order is None:
         raise HTTPException(status_code=400, detail="Order data is required")
     return order

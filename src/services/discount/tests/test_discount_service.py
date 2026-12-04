@@ -198,3 +198,73 @@ def test_discount_api_rejects_invalid_create(client):
     )
 
     assert response.status_code == 422
+
+
+def test_discount_validation_api_returns_discount_and_eligible_recipes(client):
+    create_response = client.post(
+        "/api/v1/discounts/",
+        json={
+            "promo_code": "SAVE10",
+            "rate": "0.10",
+            "expired_at": "2099-01-01T00:00:00",
+            "recipe_ids": [1, 2],
+        },
+    )
+    assert create_response.status_code == 201
+
+    response = client.post(
+        "/api/v1/discounts/validate",
+        json={"promo_code": " save10 ", "recipe_ids": [2, 3]},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "id": create_response.json()["id"],
+        "rate": "0.1000",
+        "eligible_recipe_ids": [2],
+    }
+
+
+@pytest.mark.parametrize(
+    ("promo_code", "is_active", "expired_at", "discount_recipe_ids", "request_recipe_ids"),
+    [
+        ("UNKNOWN", None, None, None, [1]),
+        ("INACTIVE", False, "2099-01-01T00:00:00", [1], [1]),
+        ("EXPIRED", True, "2000-01-01T00:00:00", [1], [1]),
+        ("INELIGIBLE", True, "2099-01-01T00:00:00", [1], [2]),
+    ],
+)
+def test_discount_validation_api_rejects_invalid_discounts(
+    client,
+    promo_code,
+    is_active,
+    expired_at,
+    discount_recipe_ids,
+    request_recipe_ids,
+):
+    if promo_code != "UNKNOWN":
+        create_response = client.post(
+            "/api/v1/discounts/",
+            json={
+                "promo_code": promo_code,
+                "rate": "0.10",
+                "is_active": is_active,
+                "expired_at": expired_at,
+                "recipe_ids": discount_recipe_ids,
+            },
+        )
+        assert create_response.status_code == 201
+
+    response = client.post(
+        "/api/v1/discounts/validate",
+        json={
+            "promo_code": promo_code,
+            "recipe_ids": request_recipe_ids,
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == (
+        "Promo code is invalid, inactive, expired, or not applicable "
+        "to the requested recipes."
+    )

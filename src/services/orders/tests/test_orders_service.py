@@ -6,11 +6,88 @@ from services.orders.model import Order, OrderItem, OrderStatus
 from sqlalchemy.orm import Session
 from unittest.mock import MagicMock
 
-from services.orders.schema import ApplyDiscountRequest, OrderCreate, OrderItemCreate, OrderStatusUpdate, OrderitemUpdate
-from services.orders.service import OrderService, lookup_recipe_price
+from services.orders.schema import (
+    DiscountValidationResponse,
+    OrderCreate,
+    OrderItemCreate,
+    OrderStatusUpdate,
+    OrderitemUpdate,
+)
+from services.orders.service import (
+    OrderService,
+    lookup_recipe_prices,
+)
 
-def test_create_order_applies_promo_to_initial_items():
-    db=MagicMock(spec=Session)
+
+def test_lookup_recipe_prices_uses_one_bulk_request(monkeypatch):
+    monkeypatch.setenv("GATEWAY_URL", "http://gateway:8000")
+    response = MagicMock()
+    response.status_code = 200
+    response.json.return_value = [
+        {"recipe_id": 1, "base_price": "10.00"},
+        {"recipe_id": 2, "base_price": "12.50"},
+    ]
+    get = MagicMock(return_value=response)
+    monkeypatch.setattr("services.orders.service.httpx.get", get)
+
+    prices = lookup_recipe_prices([1, 2, 1], "Bearer test-token")
+
+    assert prices == {
+        1: Decimal("10.00"),
+        2: Decimal("12.50"),
+    }
+    get.assert_called_once()
+    assert get.call_args.kwargs["params"] == [
+        ("recipe_ids", 1),
+        ("recipe_ids", 2),
+    ]
+    assert get.call_args.kwargs["headers"] == {
+        "Authorization": "Bearer test-token",
+    }
+
+
+def test_create_order_looks_up_unique_recipe_prices_once(monkeypatch):
+    db = MagicMock(spec=Session)
+    lookup = MagicMock(
+        return_value={
+            1: Decimal("10.00"),
+            2: Decimal("12.50"),
+        }
+    )
+    monkeypatch.setattr("services.orders.service.lookup_recipe_prices", lookup)
+
+    order = OrderService().create_order(
+        db,
+        OrderCreate(
+            items=[
+                OrderItemCreate(recipes_id=1),
+                OrderItemCreate(recipes_id=2),
+                OrderItemCreate(recipes_id=1),
+            ],
+        ),
+        authorization="Bearer test-token",
+        bartender_id=42,
+    )
+
+    assert order is not None
+    lookup.assert_called_once_with([1, 2], "Bearer test-token")
+    assert order.subtotal == Decimal("32.50")
+
+def test_create_order_applies_promo_to_initial_items(monkeypatch):
+    db = MagicMock(spec=Session)
+    monkeypatch.setattr(
+        "services.orders.service.lookup_recipe_prices",
+        MagicMock(return_value={1: Decimal("10.00")}),
+    )
+    discount = DiscountValidationResponse(
+        id=7,
+        rate=Decimal("0.10"),
+        eligible_recipe_ids=[1],
+    )
+    monkeypatch.setattr(
+        "services.orders.service.lookup_discount",
+        MagicMock(return_value=discount),
+    )
 
     order = OrderService().create_order(
         db,
@@ -19,23 +96,44 @@ def test_create_order_applies_promo_to_initial_items():
             promo_code=" save10 ",
             items=[OrderItemCreate(recipes_id=1, quantity=2)],
         ),
+        authorization="Bearer test-token",
+        bartender_id=42,
     )
 
     assert order is not None
-    assert order.bartender_id is None
+    assert order.bartender_id == 42
+    assert order.discount_id == 7
     assert order.subtotal == Decimal("20.00")
     assert order.discount_amount == Decimal("2.00")
     assert order.total_amount == Decimal("18.00")
     assert len(order.items) == 1
     db.commit.assert_called_once()
 
-def test_create_order_rejects_unknown_promo_before_writing():
-    db=MagicMock(spec=Session)
+def test_create_order_rejects_unknown_promo_before_writing(monkeypatch):
+    db = MagicMock(spec=Session)
+    monkeypatch.setattr(
+        "services.orders.service.lookup_recipe_prices",
+        MagicMock(return_value={1: Decimal("10.00")}),
+    )
+    monkeypatch.setattr(
+        "services.orders.service.lookup_discount",
+        MagicMock(
+            side_effect=HTTPException(
+                status_code=400,
+                detail="Promo code is invalid",
+            )
+        ),
+    )
 
     with pytest.raises(HTTPException) as error:
         OrderService().create_order(
             db,
-            OrderCreate(promo_code="UNKNOWN"),
+            OrderCreate(
+                promo_code="UNKNOWN",
+                items=[OrderItemCreate(recipes_id=1)],
+            ),
+            authorization="Bearer test-token",
+            bartender_id=42,
         )
 
     assert error.value.status_code == 400
@@ -43,9 +141,13 @@ def test_create_order_rejects_unknown_promo_before_writing():
     db.commit.assert_not_called()
 
 def test_apply_discount_recalculates_order_total():
-    db=MagicMock(spec=Session)
-    discount=ApplyDiscountRequest(promo_code="SAVE10")
-    order=Order(
+    db = MagicMock(spec=Session)
+    discount = DiscountValidationResponse(
+        id=7,
+        rate=Decimal("0.10"),
+        eligible_recipe_ids=[1],
+    )
+    order = Order(
         status=OrderStatus.OPEN,
         subtotal=Decimal("100.00"),
         discount_amount=Decimal("5.00"),
@@ -54,37 +156,25 @@ def test_apply_discount_recalculates_order_total():
         tip_amount=Decimal("0.00"),
         total_amount=Decimal("114.98"),
     )
-    order.items = [OrderItem(line_total=Decimal("100.00"))]
+    order.items = [
+        OrderItem(recipes_id=1, line_total=Decimal("60.00")),
+        OrderItem(recipes_id=2, line_total=Decimal("40.00")),
+    ]
 
     applied = OrderService().apply_discount(db, order, discount)
 
-    assert applied is True
-    assert order.discount_amount == Decimal("10.00")
-    assert order.total_amount == Decimal("104.98")
-    db.commit.assert_called_once()
-
-def test_apply_discount_rejects_unknown_code():
-    db=MagicMock(spec=Session)
-    order = Order(
-        subtotal=Decimal("100.00"),
-        discount_amount=Decimal("5.00"),
-        tax_gst=Decimal("5.00"),
-        tax_qst=Decimal("0.00"),
-        tip_amount=Decimal("0.00"),
-        total_amount=Decimal("100.00"),
-    )
-
-    applied=OrderService().apply_discount(
-        db, order, ApplyDiscountRequest(promo_code="UNKNOWN")
-    )
-
-    assert applied is False
-    assert order.discount_amount == Decimal("5.00")
-    assert order.total_amount == Decimal("100.00")
+    assert applied is None
+    assert order.discount_id == 7
+    assert order.discount_amount == Decimal("6.00")
+    assert order.total_amount == Decimal("108.98")
     db.commit.assert_not_called()
 
-def test_add_order_item_on_valid_recipe():
-    db=MagicMock(spec=Session)
+def test_add_order_item_on_valid_recipe(monkeypatch):
+    db = MagicMock(spec=Session)
+    monkeypatch.setattr(
+        "services.orders.service.lookup_recipe_price",
+        MagicMock(return_value=Decimal("10.00")),
+    )
     order = Order(
         status=OrderStatus.OPEN,
         subtotal=Decimal("0.00"),
@@ -101,6 +191,7 @@ def test_add_order_item_on_valid_recipe():
         db,
         order_id=1,
         items=[OrderItemCreate(recipes_id=1, quantity=2)],
+        authorization="Bearer test-token",
     )
 
     assert result is not None
@@ -111,8 +202,12 @@ def test_add_order_item_on_valid_recipe():
     assert order.total_amount == Decimal("20.00")
     db.commit.assert_called_once()
 
-def test_add_order_rejects_unknown_recipe():
-    db=MagicMock(spec=Session)
+def test_add_order_rejects_unknown_recipe(monkeypatch):
+    db = MagicMock(spec=Session)
+    monkeypatch.setattr(
+        "services.orders.service.lookup_recipe_price",
+        MagicMock(return_value=None),
+    )
     order = Order(
         status=OrderStatus.OPEN,
         subtotal=Decimal("0.00"),
@@ -129,6 +224,7 @@ def test_add_order_rejects_unknown_recipe():
         db,
         order_id=1,
         items=[OrderItemCreate(recipes_id=3, quantity=2)],
+        authorization="Bearer test-token",
     )
 
     assert result is None
@@ -324,7 +420,12 @@ def test_update_order_status():
 def test_create_order_with_missing_data_returns_none():
     db = MagicMock(spec=Session)
 
-    result = OrderService().create_order(db, data=None) # pyright: ignore[reportArgumentType]
+    result = OrderService().create_order(
+        db,
+        data=None,  # pyright: ignore[reportArgumentType]
+        authorization="Bearer test-token",
+        bartender_id=42,
+    )
 
     assert result is None
     db.add.assert_not_called()
@@ -337,6 +438,8 @@ def test_create_order():
     result = OrderService().create_order(
         db,
         data=OrderCreate(table_number="1", notes="Test order"),
+        authorization="Bearer test-token",
+        bartender_id=42,
     )
 
     assert result is not None
@@ -357,6 +460,8 @@ def test_create_order_with_invalid_data():
     result = OrderService().create_order(
         db,
         data=None,  # pyright: ignore[reportArgumentType]
+        authorization="Bearer test-token",
+        bartender_id=42,
     )
 
     assert result is None
