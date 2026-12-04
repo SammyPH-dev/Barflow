@@ -8,6 +8,7 @@ import BillsPage from './bills/BillsPage'
 import DiscountsPage from './discounts/DiscountsPage'
 import ActivityPage from './activity/ActivityPage'
 import type { SidebarPage } from './navigation/Sidebar'
+import { clearRole } from './services/permissions'
 import './App.css'
 
 export default function App() {
@@ -36,6 +37,7 @@ export default function App() {
 // it will be passed as a prop to the Header component
 
   function handleDisconnect() {
+    clearRole()
     setAccessToken(null)
     setConnectedUsername('')
     setUsername('')
