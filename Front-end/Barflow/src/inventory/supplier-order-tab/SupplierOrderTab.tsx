@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { ArrowRight, ChevronDown, CreditCard, Minus, MoreHorizontal, Package, Plus } from "lucide-react"
+import { ArrowRight, CreditCard, Minus, Plus } from "lucide-react"
 import { decimalToCents, formatMoney, formatQuantity } from "../utils/format"
 import { SALES_TAX_PERCENT, salesTaxCents } from "../utils/tax"
 import type { InventoryItem, OrderLine } from "../types"
@@ -27,7 +27,6 @@ function today(): string {
 
 // Reorder stock tab: the supplier order being prepared
 export default function SupplierOrderTab({ ingredients, lines, confirmation, error, isOrdering, onAdd, onChangeQuantity, onOrder }: SupplierOrderTabProps) {
-    const [isExpanded, setIsExpanded] = useState(true) // the order details are shown
     const [isPicking, setIsPicking] = useState(false) // the list to add an ingredient is shown
 
     // Money is in cents (whole numbers) to avoid float rounding errors.
@@ -53,10 +52,6 @@ export default function SupplierOrderTab({ ingredients, lines, confirmation, err
         <div className="inventory_main supplier-order">
             <div className="supplier-order__title">
                 <h2>Orders</h2>
-                {/* TODO: options (if we have time. Otherwise needs to be removed) */}
-                <button type="button" className="supplier-order__icon-btn" aria-label="Options" disabled title="Coming soon">
-                    <MoreHorizontal size={20} />
-                </button>
             </div>
 
             <h3 className="supplier-order__subtitle">Smart recommendations</h3>
@@ -75,31 +70,17 @@ export default function SupplierOrderTab({ ingredients, lines, confirmation, err
                 </ul>
             )}
 
-            <div className="supplier-order__selector-wrapper">
-                <button
-                    type="button"
-                    className="supplier-order__selector"
-                    aria-expanded={isExpanded}
-                    aria-controls="supplier-order-lines"
-                    onClick={() => setIsExpanded(!isExpanded)}
-                >
-                    <div className="supplier-order__selector-icon">
-                        <Package size={20} aria-hidden="true" />
-                    </div>
-                    <div className="supplier-order__selector-info">
-                        {/* the order number is given by the inventory service once the order is placed */}
-                        <strong>New order</strong>
-                        <span>Date: {today()}</span>
-                    </div>
-                    <ChevronDown size={16} className={isExpanded ? "supplier-order__chevron" : "supplier-order__chevron supplier-order__chevron--closed"} aria-hidden="true" />
-                </button>
+            <div className="supplier-order__heading">
+                {/* the order number is given by the inventory service once the order is placed */}
+                <strong>New order</strong>
+                <span>Date: {today()}</span>
             </div>
 
             {confirmation && <p className="supplier-order__confirmation" role="status">{confirmation}</p>}
             {error && <p className="supplier-order__error" role="alert">{error}</p>}
             {isOrdering && <p className="supplier-order__confirmation" role="status">Placing the order…</p>}
 
-            <div id="supplier-order-lines" hidden={!isExpanded}>
+            <div>
                 {lines.length === 0 ? (
                     <p className="supplier-order__empty">
                         No ingredient in the order. Use "+" on an ingredient in the Inventory tab, or below.
@@ -146,36 +127,36 @@ export default function SupplierOrderTab({ ingredients, lines, confirmation, err
                 )}
 
                 {/* "+" under the lines: add another ingredient to the order */}
-                {notAdded.length > 0 && (
-                    <div className="supplier-order__add">
-                        <button
-                            type="button"
-                            className="supplier-order__small-btn"
-                            aria-label="Add an ingredient to the order"
-                            aria-expanded={isPicking}
-                            onClick={() => setIsPicking(!isPicking)}
+                <div className="supplier-order__add">
+                    <button
+                        type="button"
+                        className="supplier-order__small-btn"
+                        aria-label="Add an ingredient to the order"
+                        aria-expanded={isPicking}
+                        disabled={notAdded.length === 0}
+                        title={notAdded.length === 0 ? "Every ingredient is already in the order" : undefined}
+                        onClick={() => setIsPicking(!isPicking)}
+                    >
+                        <Plus size={14} />
+                    </button>
+                    {isPicking && notAdded.length > 0 && (
+                        <select
+                            className="supplier-order__select"
+                            aria-label="Ingredient to add"
+                            value=""
+                            onChange={(event) => addFromList(event.target.value)}
                         >
-                            <Plus size={14} />
-                        </button>
-                        {isPicking && (
-                            <select
-                                className="supplier-order__select"
-                                aria-label="Ingredient to add"
-                                value=""
-                                onChange={(event) => addFromList(event.target.value)}
-                            >
-                                <option value="" disabled>
-                                    Choose an ingredient…
+                            <option value="" disabled>
+                                Choose an ingredient…
+                            </option>
+                            {notAdded.map((item) => (
+                                <option key={item.id} value={item.id}>
+                                    {item.name}
                                 </option>
-                                {notAdded.map((item) => (
-                                    <option key={item.id} value={item.id}>
-                                        {item.name}
-                                    </option>
-                                ))}
-                            </select>
-                        )}
-                    </div>
-                )}
+                            ))}
+                        </select>
+                    )}
+                </div>
             </div>
 
             <section className="supplier-order__totals">
