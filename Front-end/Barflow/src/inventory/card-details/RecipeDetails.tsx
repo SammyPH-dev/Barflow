@@ -2,7 +2,6 @@ import DetailsPopup from "./DetailsPopup"
 import { formatMoney } from "../utils/format"
 import type { Recipe } from "../types"
 import discountIcon from "../../assets/rabais.svg"
-import editIcon from "../../assets/edit.svg"
 
 type RecipeDetailsProps = {
     recipe: Recipe
@@ -54,9 +53,6 @@ export default function RecipeDetails({ recipe, onClose }: RecipeDetailsProps) {
                     <button type="button" className="details__button details__button--discount" disabled title="Coming soon">
                         <img src={discountIcon} alt="" />
                         Discount
-                    </button>
-                    <button type="button" className="details__icon-button" disabled title="Coming soon" aria-label="Edit the recipe">
-                        <img src={editIcon} alt="" />
                     </button>
                 </div>
             </div>

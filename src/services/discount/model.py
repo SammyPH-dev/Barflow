@@ -1,4 +1,6 @@
-"""SQLAlchemy model for a promo-code discount."""
+"""SQLAlchemy models for discounts and their associated recipes."""
+
+# Author: Jason
 
 from datetime import datetime
 from decimal import Decimal
@@ -21,8 +23,9 @@ from .base import Base
 class Discount(Base):
     """Persist a promo code, its rate, expiry, and eligible recipe IDs.
 
-    The database constraint requires the discount rate to be greater than zero
-    and no greater than one.
+    A discount can be associated with multiple recipes through DiscountRecipe.
+    The database constraint requires the rate to be greater than zero and no
+    greater than one.
     """
 
     __tablename__ = "discounts"
