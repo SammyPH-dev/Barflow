@@ -15,6 +15,8 @@ from .schema import (
 )
 
 
+# Author: Jason
+
 class DiscountService():
     """Create, retrieve, update, and delete discounts using a SQLAlchemy session."""
 

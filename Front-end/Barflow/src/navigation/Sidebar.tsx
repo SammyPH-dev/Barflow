@@ -3,7 +3,6 @@ import venteIcon from "../assets/vente.svg";
 import additionsIcon from "../assets/additions.svg";
 import inventaireIcon from "../assets/inventaire.svg";
 import rabaisIcon from "../assets/rabais.svg";
-import activiteIcon from "../assets/activite.svg";
 
 export type SidebarPage = "Sales" | "Bills" | "Inventory" | "Discounts" | "Activity";
 
@@ -18,7 +17,6 @@ const entries: { page: SidebarPage; icon: string }[] = [
     { page: "Bills", icon: additionsIcon },
     { page: "Inventory", icon: inventaireIcon },
     { page: "Discounts", icon: rabaisIcon },
-    { page: "Activity", icon: activiteIcon },
 ];
 
 // Display the navigation choices for the application.

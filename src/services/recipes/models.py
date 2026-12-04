@@ -44,4 +44,3 @@ class RecipeIngredientModel(Base):
         "RecipeModel",
         back_populates="ingredients",
     )
-

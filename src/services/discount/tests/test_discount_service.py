@@ -9,10 +9,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from ..base import Base
-from ...discount.model import Discount
-from ...discount.schema import DiscountCreate, DiscountUpdate
-from ...discount.service import DiscountService
+from ..model import Base, Discount
+from ..schema import DiscountCreate, DiscountUpdate
+from ..service import DiscountService
 
 #
 @pytest.fixture
@@ -42,8 +41,8 @@ def client(session_factory, monkeypatch):
     # The connector requires DATABASE_URL at import time. Route requests use
     # the isolated SQLite session factory below, not the connector's engine.
     monkeypatch.setenv("DATABASE_URL", "sqlite://")
-    from services.discount.database_connector import get_db
-    from services.discount.main import app
+    from ..database_connector import get_db
+    from ..main import app
 
     def override_get_db():
         with session_factory() as session:
