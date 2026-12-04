@@ -46,7 +46,7 @@
     cursor: not-allowed;
 }
 
-/* ---- Title row ("Orders" and the options button) ---- */
+/* ---- Title row (Orders) ---- */
 .supplier-order__title {
     display: flex;
     align-items: center;
@@ -59,18 +59,6 @@
     font-size: 22px;
     font-weight: 600;
     letter-spacing: -0.01em;
-}
-
-/* ".supplier-order" in front: stronger than ".supplier-order button" above, which removes the borders. */
-.supplier-order .supplier-order__icon-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 4px;
-    border: 1px solid var(--order-border);
-    border-radius: 6px;
-    background-color: var(--order-bg);
-    color: var(--order-text-muted);
 }
 
 .supplier-order__subtitle {
@@ -105,63 +93,23 @@
     color: var(--order-accent);
 }
 
-/* ---- Order card (number, date, chevron) ---- */
-.supplier-order__selector-wrapper {
-    position: relative;
-}
-
-.supplier-order .supplier-order__selector {
+/* ---- Order heading ("New order" and the date) ---- */
+.supplier-order__heading {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    padding: 14px 16px;
-    border: 1px solid var(--order-border);
-    border-radius: 12px;
-    background-color: var(--order-surface);
-    text-align: left;
-    font: inherit;
-}
-
-.supplier-order .supplier-order__selector:hover {
-    background-color: var(--order-surface-hover);
-}
-
-.supplier-order__selector-icon {
-    display: flex;
-    margin-right: 10px;
-    padding: 8px;
-    border: 1px solid var(--order-border);
-    border-radius: 8px;
-    background-color: var(--order-bg);
-}
-
-.supplier-order__selector-info {
-    display: flex;
-    flex: 1;
     flex-direction: column;
     gap: 2px;
-    min-width: 0;
+    margin-top: 8px;
 }
 
-.supplier-order__selector-info strong {
-    font-size: 14px;
+.supplier-order__heading strong {
+    font-size: 16px;
     font-weight: 600;
     color: var(--order-text);
 }
 
-.supplier-order__selector-info span {
+.supplier-order__heading span {
     font-size: 12px;
     color: var(--order-text-muted);
-}
-
-.supplier-order__chevron {
-    color: var(--order-text-muted);
-}
-
-/* The chevron points to the side when the order is closed. */
-.supplier-order__chevron--closed {
-    transform: rotate(-90deg);
 }
 
 .supplier-order__confirmation {
