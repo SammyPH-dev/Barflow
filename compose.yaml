@@ -42,8 +42,8 @@ services:
       - --port
       - "8001"
     environment:
-      JWT_SECRET_KEY: "${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in the root .env file}"
       DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL in the root .env file}"
+      JWT_SECRET_KEY: "${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in the root ..env file}"
       GATEWAY_URL: "http://gateway:8000"
     ports:
       - "8001:8001"
@@ -60,7 +60,6 @@ services:
       - --port
       - "8002"
     environment:
-      JWT_SECRET_KEY: "${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in the root .env file}"
       DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL in the root .env file}"
       GATEWAY_URL: "http://gateway:8000"
     ports:
@@ -78,7 +77,6 @@ services:
       - --port
       - "8003"
     environment:
-      JWT_SECRET_KEY: "${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in the root .env file}"
       DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL in the root .env file}"
       GATEWAY_URL: "http://gateway:8000"
     ports:
@@ -96,8 +94,8 @@ services:
       - --port
       - "8004"
     environment:
-      JWT_SECRET_KEY: "${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in the root .env file}"
       DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL in the root .env file}"
+      GATEWAY_URL: "http://gateway:8000"
     ports:
       - "8004:8004"
 
@@ -113,7 +111,6 @@ services:
       - --port
       - "8005"
     environment:
-      JWT_SECRET_KEY: "${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in the root .env file}"
       DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL in the root .env file}"
       GATEWAY_URL: "http://gateway:8000"
     ports:
@@ -131,7 +128,6 @@ services:
       - --port
       - "8006"
     environment:
-      JWT_SECRET_KEY: "${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in the root .env file}"
       DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL in the root .env file}"
       GATEWAY_URL: "http://gateway:8000"
     ports:
