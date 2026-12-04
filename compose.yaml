@@ -15,7 +15,7 @@ services:
       environment:
         LOGIN_SERVICE_URL: "http://login:8001"
         INVENTORY_SERVICE_URL: "http://inventory:8002"
-        ORDER_SERVICE_URL: "http://orders:8003"
+        ORDERS_SERVICE_URL: "http://orders:8003"
         RECIPES_SERVICE_URL: "http://recipes:8004"
         RECOMMENDATIONS_SERVICE_URL: "http://recommender:8005"
         DISCOUNT_SERVICE_URL: "http://discount:8006"
