@@ -61,3 +61,18 @@
   place-items: center;
   font-size: 24px;
 }
+
+/* Dim unavailable drinks while keeping their details readable. */
+.drink-card--unavailable {
+  opacity: 0.6;
+}
+
+/* Remove the image's colour. */
+.drink-card--unavailable .drink-card-image {
+  filter: grayscale(100%);
+}
+
+/* Indicate that the add button cannot be used. */
+.drink-card-add:disabled {
+  cursor: not-allowed;
+}

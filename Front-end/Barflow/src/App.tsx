@@ -50,15 +50,15 @@ export default function App() {
   function renderPage(token: string) {
     switch (page) {
       case 'Sales':
-        return <RecommendationsPage activePage={page} onNavigate={setPage} accessToken={token} />
+        return <RecommendationsPage activePage={page} onNavigate={setPage} accessToken={token} username={connectedUsername}/>
       case 'Bills':
-        return <BillsPage activePage={page} onNavigate={setPage} accessToken={token} />
+        return <BillsPage activePage={page} onNavigate={setPage} accessToken={token} username={connectedUsername}/>
       case 'Inventory':
-        return <InventoryPage activePage={page} onNavigate={setPage} accessToken={token} />
+        return <InventoryPage activePage={page} onNavigate={setPage} accessToken={token} username={connectedUsername}/>
       case 'Discounts':
-        return <DiscountsPage activePage={page} onNavigate={setPage} accessToken={token} />
+        return <DiscountsPage activePage={page} onNavigate={setPage} accessToken={token} username={connectedUsername}/>
       case 'Activity':
-        return <ActivityPage activePage={page} onNavigate={setPage} accessToken={token} />
+        return <ActivityPage activePage={page} onNavigate={setPage} accessToken={token} username={connectedUsername}/>
     }
   }
 

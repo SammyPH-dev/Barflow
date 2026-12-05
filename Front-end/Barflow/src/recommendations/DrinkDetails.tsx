@@ -27,13 +27,13 @@ export default function DrinkDetails({
   return (
     <dialog 
       ref={dialogRef}
-      aria-label={`Details de ${name}`}
+      aria-label={`Details of ${name}`}
       className="drink-modal"
       >
-        <h3>Details de {name}</h3>
+        <h3>Details of {name}</h3>
         <p>{description}</p>
-        <img src={imageUrl} alt={`Image de ${name}`} className="drink-modal-image"/>
-        <button autoFocus onClick={onClose}>Fermer</button>
+        <img src={imageUrl} alt={`Image of ${name}`} className="drink-modal-image"/>
+        <button autoFocus onClick={onClose}>Close</button>
     </dialog>
   );
 }

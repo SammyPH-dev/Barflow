@@ -50,10 +50,10 @@ class RuleTests(unittest.TestCase):
         candidates = [recipe(1), recipe(2, ((99, "5", "g"),)), recipe(3)]
         rows = [stock()]
         before = rows[0].model_dump()
-        result = service.get_available_expiring_recipes(candidates, rows)
+        result = service.get_available_recipes(candidates, rows)
         self.assertEqual([r.recipe_id for r in result], [1, 3])
         self.assertEqual(rows[0].model_dump(), before)
-        self.assertEqual(service.get_available_expiring_recipes([], rows), [])
+        self.assertEqual(service.get_available_recipes([], rows), [])
 
     def test_recipe_expiry_ignores_unrelated_and_undated_stock(self):
         candidate = recipe(requirements=((23, "5", "g"), (1, "1", "ml"), (2, "1", "ml")))
@@ -96,7 +96,7 @@ class ServiceFlowTests(unittest.IsolatedAsyncioTestCase):
     async def test_expiring_stock_fetch_is_awaited_and_filtered(self):
         inventory = AsyncMock(return_value=[stock(), stock(2, expiry=None)])
         with patch.object(service, "get_inventory_stock", inventory):
-            self.assertEqual(await service.get_expiring_stocks(), [stock()])
+            self.assertEqual(await service.get_stocks(), [stock()])
         inventory.assert_awaited_once()
 
     async def test_full_expiry_flow_filters_availability_and_sorts(self):

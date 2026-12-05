@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
-import { getRecommendations, getRecipeForCart } from "./recommendationsApi";
-import type { RecommendationsResponse } from "./types";
+import type { CartItem, ActiveTableOrder } from "../components/OrderCart";
+import { Tables } from "./types";
+import { getRecommendations, getRecipeForCart, getAllRecipes } from "./recommendationsApi";
+import type { RecommendationsResponse, AllDrink } from "./types";
 import RecommendationSection from "./RecommendationSection";
 import DrinkCard from "./DrinkCard";
 import { OrderCart } from "../components/OrderCart";
-import type { CartItem } from "../components/OrderCart";
 import Sidebar from "../navigation/Sidebar";
 import type { PageProps } from "../navigation/pageProps";
 import "./RecommendationsPage.css";
+import TableSelection from "./TableSelection";
 import {getDrinkImage} from "./DrinkImages";
 
 /*
@@ -17,15 +19,42 @@ Very unclean. I will clean it up later on. But for now, it is as it is
 // Displays the recommendations page.
 export default function RecommendationsPage({ activePage, onNavigate, accessToken }: PageProps) {
 
-  // Store the drinks currently added to the order.
-  // Start with an empty cart.
-  const [items, setItems] = useState<CartItem[]>([]);
+
+  // Each table has its own list of drinks.
+  const [cartsByTable, setCartsByTable] = useState<Record<string, CartItem[]>>({});
+
+  // The table associated with the current cart.
+  // null means the user has not selected a table yet.
+  const [selectedTable, setSelectedTable] = useState<string | null>(null);
+
+  // Display the cart belonging to the selected table.
+  const items = selectedTable === null ? [] : cartsByTable[selectedTable] ?? [];
+
+  // Remember which drink was clicked while waiting for table selection.
+  const [pendingRecipeId, setPendingRecipeId] = useState<number | null>(null);
 
   // Store the API response. null means no response has been loaded yet.
   const [recommendations, setRecommendations] = useState<RecommendationsResponse | null>(null);
 
   // Store a message if the request fails.
   const [recommendationsError, setRecommendationsError] = useState<string | null>(null);
+
+  // Store all recipes
+  const [recipes, setRecipes] = useState<AllDrink[] | null>(null);
+
+  // Build the dropdown entries using each table's current cart.
+  const tableOrders: ActiveTableOrder[] = Object.values(Tables).map(
+    (table) => ({
+      orderNumber: table,
+      tableName: table,
+      openedAt: "",
+      serverName: "",
+      guestCount: 0,
+      taxRate: 0.15,
+      items: cartsByTable[table] ?? [],
+    }),
+  );
+
 
   useEffect(() => {
     // Ignore results if this component is removed before the request finishes.
@@ -46,7 +75,19 @@ export default function RecommendationsPage({ activePage, onNavigate, accessToke
       }
     }
 
+    // Get all recipes
+    async function fetchAllRecipes(){
+      try{
+        const data = await getAllRecipes(accessToken);
+        console.log("fetchAllRecipes result:", data);
+        setRecipes(data)
+      }catch{
+        console.log("Can't load recipes")
+      }
+    }
+
     loadRecommendations();
+    fetchAllRecipes();
 
     return () => {
       ignore = true;
@@ -54,57 +95,71 @@ export default function RecommendationsPage({ activePage, onNavigate, accessToke
   }, [accessToken]);
 
   // Retrieve the drink's details and add one serving to the cart.
-  async function addToCart(recipeId: number) {
+  async function addToCart(recipeId: number, table: string | null = selectedTable) {
+    //Check to see if a table has been selected
+    if (table === null) {
+      setPendingRecipeId(recipeId);
+      return;
+    }
     try {
       const recipe = await getRecipeForCart(recipeId, accessToken);
 
       // The recipe API uses numeric IDs; CartItem uses string IDs.
       const itemId = String(recipe.recipe_id);
 
-      setItems((currentItems) => {
-        // Check whether this drink is already in the cart.
-        const alreadyAdded = currentItems.some(
-          (item) => item.id === itemId,
-        );
+  setCartsByTable((currentCarts) => {
+  // Retrieve this table's cart, or start with an empty one.
+    const tableItems = currentCarts[table] ?? [];
 
-        if (alreadyAdded) {
-          // Increase only this drink's quantity.
-          return currentItems.map((item) =>
-            item.id === itemId
-              ? { ...item, quantity: (item.quantity ?? 0) + 1 }
+    const alreadyAdded = tableItems.some(
+      (item) => item.id === itemId,
+    );
+
+    const updatedItems = alreadyAdded
+      ? tableItems.map((item) =>
+          item.id === itemId
+            ? { ...item, quantity: (item.quantity ?? 0) + 1 }
               : item,
-          );
-        }
+          )
+          : [
+              ...tableItems,
+              {
+                id: itemId,
+                name: recipe.name,
+                description: recipe.description,
+                quantity: 1,
+                unitPrice: Number(recipe.base_price),
+              },
+            ];
 
-        // Otherwise, keep existing items and append a new cart item.
-        return [
-          ...currentItems,
-          {
-            id: itemId,
-            name: recipe.name,
-            description: recipe.description,
-            quantity: 1,
-            unitPrice: Number(recipe.base_price),
-          },
-        ];
+        // Preserve every other table and update only this one.
+        return {
+          ...currentCarts,
+          [table]: updatedItems,
+        };
       });
-    } catch {
-      window.alert("Unable to add this drink. Please try again.");
-    }
+      } catch {
+        window.alert("Unable to add this drink. Please try again.");
+      }
   }
 
-  // Update one cart item's quantity.
-  // Remove the item when its quantity reaches zero.
   function updateCartQuantity(itemId: string, newQuantity: number) {
-    setItems((currentItems) =>
-      currentItems
+    const table = selectedTable;
+
+    if (table === null) {
+      return;
+    }
+
+    setCartsByTable((currentCarts) => ({
+      ...currentCarts,
+      [table]: (currentCarts[table] ?? [])
         .map((item) =>
           item.id === itemId
-          ? { ...item, quantity: newQuantity }
-          : item,
+            ? { ...item, quantity: newQuantity }
+            : item,
         )
-      .filter((item) => (item.quantity ?? 0) > 0),
-    );
+        .filter((item) => (item.quantity ?? 0) > 0),
+    }));
   }
 
   //JSX
@@ -162,16 +217,57 @@ export default function RecommendationsPage({ activePage, onNavigate, accessToke
             />
           ))}
         </RecommendationSection>
+        <RecommendationSection
+          title="All drinks"
+          description="all the recipes known for this fine establishement"
+          >
+          {recipes?.map((drink) => (
+            <DrinkCard
+              key={drink.recipe_id}
+              name={drink.name}
+              onAdd={() => {
+                  addToCart(drink.recipe_id);
+                }
+              }
+              imageUrl={getDrinkImage(drink.image_url)}
+              description={drink.description}
+              price={Number(drink.base_price)}
+              is_available={drink.is_available}
+            >
+            </DrinkCard>
+          ))
+          }
+        </RecommendationSection>
       </main>
+      {pendingRecipeId !== null && (
+      <TableSelection
+        onSelect={(table) => {
+          const recipeId = pendingRecipeId;
+
+          setSelectedTable(table);
+          setPendingRecipeId(null);
+
+          if (recipeId !== null) {
+            void addToCart(recipeId, table);
+          }
+        }}
+        onClose={() => {
+          setPendingRecipeId(null);
+        }}
+      />
+      )}
       <OrderCart 
-          orderNumber="ORD-001"
+          orderNumber={selectedTable ?? ""}
           openedAt="9:45 AM"
-          tableName="Table 1"
+          tableName={selectedTable ?? "Select a table"}
           serverName="Sam"
           guestCount={2}
           taxRate={0.15}
           items={items}
-          activeOrders={[]}
+          activeOrders={tableOrders}
+          onSelectedTable={(order) => {
+            setSelectedTable(order.tableName);
+          }}
           onUpdateQuantity={updateCartQuantity}
       />
     </div>

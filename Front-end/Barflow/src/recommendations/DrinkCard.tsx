@@ -12,6 +12,7 @@ export default function DrinkCard({
   imageUrl,
   price,
   onAdd,
+  is_available = true
 }: DrinkCardProps) {
   const [isSelected, setIsSelected] = useState(false);
 
@@ -24,7 +25,9 @@ export default function DrinkCard({
   }
 
   return (
-    <article className="drink-card">
+    <article
+      className={`drink-card${!is_available ? " drink-card--unavailable" : ""}`}
+    >
       {imageUrl && (
         <img
           className="drink-card-image"
@@ -49,6 +52,7 @@ export default function DrinkCard({
           <button
             className="drink-card-add"
             type="button"
+            disabled={!is_available}
             onClick={onAdd}
             aria-label={`Add ${name} to the order`}
           >
