@@ -69,3 +69,23 @@ async def get_recipes_containing(
             Recipe.model_validate(recipe)
             for recipe in response.json()
         ]
+
+async def get_all_recipes(
+    gateway_url: str,
+    authorization: str,
+) -> list[Recipe]:
+    async with httpx.AsyncClient(
+        base_url=gateway_url,
+        timeout=10,
+    ) as client:
+        response = await client.get(
+            "/api/v1/recipes",
+            params={},
+            headers={"Authorization": authorization},
+        )
+        response.raise_for_status()
+
+        return [
+            Recipe.model_validate(recipe)
+            for recipe in response.json()
+        ]
