@@ -4,11 +4,13 @@
 
 from datetime import datetime
 from decimal import Decimal
+from enum import StrEnum
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    Enum,
     ForeignKey,
     Integer,
     Numeric,
@@ -19,18 +21,24 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .base import Base
 
+class DiscountType(StrEnum):
+    PERCENTAGE = "percentage"
+    FIXED_AMOUNT = "fixed_amount"
+
 
 class Discount(Base):
-    """Persist a promo code, its rate, expiry, and eligible recipe IDs.
+    """Persist a promo code, its amount, expiry, and eligible recipe IDs.
 
     A discount can be associated with multiple recipes through DiscountRecipe.
-    The database constraint requires the rate to be greater than zero and no
-    greater than one.
     """
 
     __tablename__ = "discounts"
     __table_args__ = (
-        CheckConstraint("rate > 0 AND rate <= 1", name="ck_discounts_rate"),
+        CheckConstraint("amount > 0", name="ck_discount_amount_positive"),
+        CheckConstraint(
+            "discount_type != 'percentage' OR amount <= 100",
+            name="ck_discount_percentage_amount",
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -40,7 +48,18 @@ class Discount(Base):
         index=True,
         nullable=False,
     )
-    rate: Mapped[Decimal] = mapped_column(Numeric(5, 4), nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    discount_type: Mapped[DiscountType] = mapped_column(
+        Enum(
+            DiscountType,
+            name="discount_type_enum",
+            native_enum=False,
+            create_constraint=True,
+            values_callable=lambda enum_cls: [item.value for item in enum_cls],
+        ),
+        default=DiscountType.FIXED_AMOUNT,
+        nullable=False,
+    )
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime,

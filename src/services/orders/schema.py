@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from decimal import Decimal
+from enum import StrEnum
 from typing import List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -81,8 +82,14 @@ class OrderResponse(BaseModel):
     updated_at:datetime
     items:List[OrderItemResponse] = Field(default_factory=list)
     model_config=ConfigDict(from_attributes=True)
+class DiscountType(StrEnum):
+    PERCENTAGE = "percentage"
+    FIXED_AMOUNT = "fixed_amount"
+
+
 class DiscountValidationResponse(BaseModel):
     id: int
-    rate: Decimal
+    discount_type: DiscountType
+    amount: Decimal
     eligible_recipe_ids: list[int]
 
