@@ -35,9 +35,13 @@ class Recipe(BaseModel):
 
     recipe_id: int
     name: str
+    description: str = ""
     ingredient_ids: list[RecipeIngredient]
     image_url: str | None = None
     base_price: Decimal = Field(ge=0)
+
+class AvailableRecipe(Recipe):
+    is_available: bool
 
 
 class PopularDrink(BaseModel):

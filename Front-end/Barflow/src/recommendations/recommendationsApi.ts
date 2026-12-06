@@ -1,5 +1,5 @@
 import { apiRequest } from "../services/api";
-import type { RecommendationsResponse } from "./types";
+import type { RecommendationsResponse, AllDrink} from "./types";
 
 // Request both recommendation lists from the backend, through the API Gateway.
 // Throws an ApiError (with the server's message) if the request fails.
@@ -22,6 +22,14 @@ export async function getRecipeForCart(
 ): Promise<CartRecipe> {
   return apiRequest<CartRecipe>(
     `/api/v1/recipes/${recipeId}`,
+    accessToken,
+  );
+}
+
+//Retireve all recipes
+export async function getAllRecipes(accessToken: string): Promise<AllDrink[]>{
+  return apiRequest<AllDrink[]>(
+    `/api/v1/recommendations/available`,
     accessToken,
   );
 }

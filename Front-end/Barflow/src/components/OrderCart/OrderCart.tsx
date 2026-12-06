@@ -23,6 +23,7 @@ import {
 export function OrderCart({
     orderNumber,
     openedAt,
+    tableName,
     taxRate,
     items,
     activeOrders,
@@ -100,7 +101,7 @@ export function OrderCart({
                             </div>
 
                             <div className="table-inform">
-                            <strong>{activeOrder?.tableName ?? "Select a table"}</strong>
+                            <strong>{activeOrder?.tableName ?? tableName}</strong>
                             {activeOrder && (
                                 <span className="table-servername-guestcount">
                                 {activeOrder.serverName} · {activeOrder.guestCount} guests

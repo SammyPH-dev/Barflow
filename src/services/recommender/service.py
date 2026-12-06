@@ -30,6 +30,7 @@ async def get_recommendations(
     expiring_drinks = await get_expiring_recipe_recommendations(
         stocks,
         authorization=authorization,
+        cutoff=7,
     )
 
     popular_drinks = await get_popular_drink_recommendations(
@@ -42,8 +43,9 @@ async def get_recommendations(
         popular_drinks=popular_drinks,
     )
 
-async def get_expiring_stocks(
+async def get_stocks(
     authorization: str,
+    cutoff: int | None = None,
 ) -> list[Stock]:
     """Retrieve stock through the gateway and filter approaching expiry."""
 
@@ -52,17 +54,19 @@ async def get_expiring_stocks(
         authorization=authorization,
     )
 
-    return _filter_expiring_stocks(stocks, 7)
+    return _filter_expiring_stocks(stocks, cutoff)
 
 # Helper method to filter
 def _filter_expiring_stocks(
     stocks: list[Stock],
-    cutoff: int,
+    cutoff: int | None = None,
 ) -> list[Stock]:
     """
     Helper function to filter expiring stocks by the cutoff days
     (If the cutoff is 7 for example, it would return all expiring stocks that is expiring in 7 days and under)
     """
+    if cutoff is None:
+        return stocks
 
     today = date.today()
     cutoff_date = today + timedelta(days=cutoff)
@@ -112,7 +116,7 @@ def _has_enough_stock(
 
     return True
 
-def get_available_expiring_recipes(
+def get_available_recipes(
     expiring_recipes: list[Recipe],
     stocks: list[Stock],
 ) -> list[Recipe]:
@@ -127,21 +131,30 @@ def get_available_expiring_recipes(
 
     return available_recipes
 
+async def get_all_recipes(authorization: str) -> list[Recipe]:
+    """Get all recipes."""
+    recipes = await recipe_client.get_all_recipes(
+        gateway_url=os.getenv("GATEWAY_URL", "http://localhost:8000"),
+        authorization=authorization)
+    return recipes
+
 async def get_expiring_recipe_recommendations(
     stocks: list[Stock] | None = None,
     *,
     authorization: str,
+    cutoff: int | None = None,
 ) -> list[ExpiringDrink]:
     """Find available recipes using ingredients approaching expiry."""
 
     # Fetch inventory only when the caller hasn't provided it.
     if stocks is None:
         stocks = await get_inventory_stock(
-            "http://localhost:8002", 1, "EMPLOYEE"
+            gateway_url=os.getenv("GATEWAY_URL", "http://localhost:8000"),
+            authorization=authorization,
         )
 
     # Identify ingredients approaching expiry.
-    expiring_stocks = _filter_expiring_stocks(stocks, 7)
+    expiring_stocks = _filter_expiring_stocks(stocks, cutoff)
 
     ingredient_ids = [
         stock.ingredient_id
@@ -156,7 +169,7 @@ async def get_expiring_recipe_recommendations(
     )
 
     # Keep recipes that have enough ingredients.
-    available_recipes = get_available_expiring_recipes(
+    available_recipes = get_available_recipes(
         matching_recipes, stocks
     )
 

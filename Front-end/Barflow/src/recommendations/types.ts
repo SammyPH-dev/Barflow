@@ -5,6 +5,7 @@ export type DrinkCardProps = {
   imageUrl?: string;
   price?: number;
   onAdd?: () => void;
+  is_available?: boolean
 };
 
 // Props for when clicking on a card (the popup)
@@ -33,8 +34,26 @@ export type PopularDrink = {
   base_price: string;
 };
 
+// A simple drink
+export type AllDrink = {
+  recipe_id: number;
+  name: string;
+  description: string;
+  image_url: string | null;
+  base_price: string;
+  is_available: boolean;
+};
+
 // The complete response from GET /api/v1/recommendations/drinks.
 export type RecommendationsResponse = {
   expiring_drinks: ExpiringDrink[];
   popular_drinks: PopularDrink[];
 };
+
+//Table enum
+export const Tables = {
+  Table1: "Table 1",
+  Table2: "Table 2",
+  Table3: "Table 3",
+  Table4: "Table 4",
+}
