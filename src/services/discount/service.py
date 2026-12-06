@@ -1,6 +1,7 @@
 """Database operations for discount records."""
 
 from datetime import datetime
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional
 
 from sqlalchemy import select
@@ -8,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from .model import Discount, DiscountRecipe
 from .schema import (
+    DiscountBestRequest,
     DiscountCreate,
     DiscountUpdate,
     DiscountValidateRequest,
@@ -142,4 +144,55 @@ class DiscountService():
             rate=discount.rate,
             eligible_recipe_ids=eligible_recipe_ids
         )
+
+    def find_best_discount(
+            self,
+            db: Session,
+            data: DiscountBestRequest,
+    ) -> Optional[DiscountValidateResponse]:
+        """Return the active discount that saves the most on these order lines."""
+        best: tuple[Decimal, Decimal, int, DiscountValidateResponse] | None = None
+
+        for discount in self.fetch_all_discounts(db):
+            if not discount.is_active:
+                continue
+            now = datetime.now(discount.expired_at.tzinfo)
+            if discount.expired_at <= now:
+                continue
+
+            assigned_recipe_ids = set(discount.recipe_ids)
+            eligible_recipe_ids = list(dict.fromkeys(
+                item.recipe_id
+                for item in data.items
+                if item.recipe_id in assigned_recipe_ids
+            ))
+            if not eligible_recipe_ids:
+                continue
+
+            eligible_subtotal = sum(
+                (
+                    item.line_total
+                    for item in data.items
+                    if item.recipe_id in assigned_recipe_ids
+                ),
+                start=Decimal("0.00"),
+            )
+            savings = (eligible_subtotal * discount.rate).quantize(
+                Decimal("0.01"),
+                rounding=ROUND_HALF_UP,
+            )
+            candidate = (
+                savings,
+                discount.rate,
+                -discount.id,
+                DiscountValidateResponse(
+                    id=discount.id,
+                    rate=discount.rate,
+                    eligible_recipe_ids=eligible_recipe_ids,
+                ),
+            )
+            if best is None or candidate[:3] > best[:3]:
+                best = candidate
+
+        return best[3] if best is not None else None
 #

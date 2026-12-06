@@ -1,2 +1,2 @@
 export { OrderCart } from './OrderCart';
-export type { ActiveTableOrder, CartItem, OrderCartProps } from './types';
+export type { CartItem, OrderCartProps } from './types';

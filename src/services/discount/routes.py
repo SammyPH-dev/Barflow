@@ -4,8 +4,10 @@
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+
 from .database_connector import get_db
 from .schema import (
+    DiscountBestRequest,
     DiscountCreate,
     DiscountResponse,
     DiscountUpdate,
@@ -89,4 +91,13 @@ async def validate_discount(
             ),
         )
     return discount
+
+
+@router.post("/best", response_model=DiscountValidateResponse | None)
+async def find_best_discount(
+    data: DiscountBestRequest,
+    db: Session = Depends(get_db),
+) -> DiscountValidateResponse | None:
+    """Return the active discount that yields the greatest order savings."""
+    return discount_service.find_best_discount(db, data)
     

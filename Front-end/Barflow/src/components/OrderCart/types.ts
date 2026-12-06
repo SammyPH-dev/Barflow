@@ -1,39 +1,22 @@
 //author: Jason
-
+import type { OrderSummary } from "../../services/orderTypes";
 export interface CartItem {
-    id: string;
+    id: number;
+    recipeId: number;
     name: string;
     description: string;
     modifiers?: string;
-    quantity?:number;
+    quantity: number;
     unitPrice: number;
 }
-
-export interface ActiveTableOrder {
-    orderNumber: string;
-    openedAt: string;
-    tableName: string;
-    serverName: string;
-    guestCount: number;
-    taxRate: number;
-    items: CartItem[];
-}
-
 export interface OrderCartProps {
-    orderNumber: string;
-    openedAt: string;
-    tableName: string;
-    serverName: string;
-    guestCount: number;
-    taxRate: number;
+    selectedOrder: OrderSummary | null;
+    activeOrders: OrderSummary[];
     items: CartItem[];
-    activeOrders: ActiveTableOrder[];
-
-    //callbacks to connect with  main menu page
-    onSelectedTable?: (order: ActiveTableOrder) => void;
-    onUpdateQuantity: (itemId: string, newQuantity: number) => void;
-    onEditItem?: (item: CartItem) => void;
-    onAddNote?: () => void;
-    onCheckout?: (total: number) => void;
-    onSplitBill?: () => void;
+    taxRate: number;
+    onSelectOrder?: (order: OrderSummary) => void | Promise<void>;
+    onUpdateQuantity: (itemId: number, newQuantity: number) => void | Promise<void>;
+    onCheckout?: () => void | Promise<void>;
+    onCancelOrder: () => void | Promise<void>;
+    onCreateOrder?: () => void | Promise<void>;
 }

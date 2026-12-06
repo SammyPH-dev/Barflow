@@ -1,8 +1,19 @@
-import { useEffect, useState } from "react";
-import type { CartItem, ActiveTableOrder } from "../components/OrderCart";
-import { Tables } from "./types";
-import { getRecommendations, getRecipeForCart, getAllRecipes } from "./recommendationsApi";
-import type { RecommendationsResponse, AllDrink } from "./types";
+import { useEffect, useRef, useState } from "react";
+import {
+  addOrderItem,
+  cancelOrder,
+  completeOrder,
+  createOrder,
+  deleteOrderItem,
+  getAllRecipes,
+  getOrder,
+  getRecipeForCart,
+  getRecommendations,
+  updateOrderItem,
+  useOrders,
+} from "./recommendationsApi";
+import type { CartItem } from "../components/OrderCart";
+import type { AllDrink, RecommendationsResponse } from "./types";
 import RecommendationSection from "./RecommendationSection";
 import DrinkCard from "./DrinkCard";
 import { OrderCart } from "../components/OrderCart";
@@ -11,6 +22,8 @@ import type { PageProps } from "../navigation/pageProps";
 import "./RecommendationsPage.css";
 import TableSelection from "./TableSelection";
 import {getDrinkImage} from "./DrinkImages";
+import type { OrderSummary } from "../services/orderTypes";
+import { SALES_TAX_PERCENT } from "../inventory/utils/tax";
 
 /*
 Very unclean. I will clean it up later on. But for now, it is as it is
@@ -19,18 +32,14 @@ Very unclean. I will clean it up later on. But for now, it is as it is
 // Displays the recommendations page.
 export default function RecommendationsPage({ activePage, onNavigate, accessToken }: PageProps) {
 
-
-  // Each table has its own list of drinks.
-  const [cartsByTable, setCartsByTable] = useState<Record<string, CartItem[]>>({});
-
-  // The table associated with the current cart.
-  // null means the user has not selected a table yet.
-  const [selectedTable, setSelectedTable] = useState<string | null>(null);
-
-  // Display the cart belonging to the selected table.
-  const items = selectedTable === null ? [] : cartsByTable[selectedTable] ?? [];
-
-  // Remember which drink was clicked while waiting for table selection.
+  const [selectedOrder, setSelectedOrder] = useState<OrderSummary | null>(null);
+  const { orders, ordersError, reloadOrders } = useOrders(accessToken);
+  const [newOrderError, setNewOrderError] = useState<string | null>(null);
+  const [cartError, setCartError] = useState<string | null>(null);
+  const [checkoutMessage, setCheckoutMessage] = useState<string | null>(null);
+  const orderLoadRequest = useRef(0);
+  const [items, setItems] = useState<CartItem[]>([]);
+  const [isTableSelectionOpen, setIsTableSelectionOpen] = useState(false);
   const [pendingRecipeId, setPendingRecipeId] = useState<number | null>(null);
 
   // Store the API response. null means no response has been loaded yet.
@@ -41,20 +50,6 @@ export default function RecommendationsPage({ activePage, onNavigate, accessToke
 
   // Store all recipes
   const [recipes, setRecipes] = useState<AllDrink[] | null>(null);
-
-  // Build the dropdown entries using each table's current cart.
-  const tableOrders: ActiveTableOrder[] = Object.values(Tables).map(
-    (table) => ({
-      orderNumber: table,
-      tableName: table,
-      openedAt: "",
-      serverName: "",
-      guestCount: 0,
-      taxRate: 0.15,
-      items: cartsByTable[table] ?? [],
-    }),
-  );
-
 
   useEffect(() => {
     // Ignore results if this component is removed before the request finishes.
@@ -94,72 +89,293 @@ export default function RecommendationsPage({ activePage, onNavigate, accessToke
     };
   }, [accessToken]);
 
-  // Retrieve the drink's details and add one serving to the cart.
-  async function addToCart(recipeId: number, table: string | null = selectedTable) {
-    //Check to see if a table has been selected
-    if (table === null) {
-      setPendingRecipeId(recipeId);
-      return;
-    }
+  async function handleSelectOrder(
+    order: OrderSummary,
+  ): Promise<CartItem[] | null> {
+    const requestId = ++orderLoadRequest.current;
+    setSelectedOrder(order);
+    setItems([]);
+    setCartError(null);
+
     try {
-      const recipe = await getRecipeForCart(recipeId, accessToken);
+      const savedOrder = await getOrder(accessToken, order.id);
+      const recipeIds = [...new Set(savedOrder.items.map((item) => item.recipes_id))];
+      const recipes = await Promise.all(
+        recipeIds.map((recipeId) => getRecipeForCart(recipeId, accessToken)),
+      );
+      const recipesById = new Map(recipes.map((recipe) => [recipe.recipe_id, recipe]));
+      const loadedItems = savedOrder.items.map((item) => {
+        const recipe = recipesById.get(item.recipes_id);
+        if (!recipe) {
+          throw new Error(`Recipe ${item.recipes_id} could not be loaded.`);
+        }
 
-      // The recipe API uses numeric IDs; CartItem uses string IDs.
-      const itemId = String(recipe.recipe_id);
-
-  setCartsByTable((currentCarts) => {
-  // Retrieve this table's cart, or start with an empty one.
-    const tableItems = currentCarts[table] ?? [];
-
-    const alreadyAdded = tableItems.some(
-      (item) => item.id === itemId,
-    );
-
-    const updatedItems = alreadyAdded
-      ? tableItems.map((item) =>
-          item.id === itemId
-            ? { ...item, quantity: (item.quantity ?? 0) + 1 }
-              : item,
-          )
-          : [
-              ...tableItems,
-              {
-                id: itemId,
-                name: recipe.name,
-                description: recipe.description,
-                quantity: 1,
-                unitPrice: Number(recipe.base_price),
-              },
-            ];
-
-        // Preserve every other table and update only this one.
         return {
-          ...currentCarts,
-          [table]: updatedItems,
+          id: item.id,
+          recipeId: item.recipes_id,
+          name: recipe.name,
+          description: recipe.description,
+          quantity: item.quantity,
+          unitPrice: Number(item.unit_price),
+          modifiers: item.special_instructions ?? undefined,
         };
       });
-      } catch {
-        window.alert("Unable to add this drink. Please try again.");
+
+      if (requestId === orderLoadRequest.current) {
+        setSelectedOrder(savedOrder);
+        setItems(loadedItems);
+        return loadedItems;
       }
+      return null;
+    } catch (error) {
+      if (requestId === orderLoadRequest.current) {
+        setCartError(
+          error instanceof Error ? error.message : "Unable to load order items.",
+        );
+      }
+      return null;
+    }
   }
 
-  function updateCartQuantity(itemId: string, newQuantity: number) {
-    const table = selectedTable;
+  async function refreshSelectedOrder(orderId: number) {
+    const activeOrders = await reloadOrders();
+    const refreshedOrder = activeOrders?.find((order) => order.id === orderId);
+    if (refreshedOrder) {
+      setSelectedOrder((currentOrder) =>
+        currentOrder?.id === orderId ? refreshedOrder : currentOrder,
+      );
+    }
+  }
 
-    if (table === null) {
+  async function addRecipeToOrder(
+    order: OrderSummary,
+    recipeId: number,
+    currentItems: CartItem[],
+  ) {
+    const requestId = orderLoadRequest.current;
+    const orderId = order.id;
+    try {
+      setCartError(null);
+      const recipe = await getRecipeForCart(recipeId, accessToken);
+      const existingItem = currentItems.find(
+        (item) => item.recipeId === recipe.recipe_id,
+      );
+      let updatedItems: CartItem[];
+
+      if (existingItem) {
+        if (existingItem.quantity >= 50) {
+          setCartError("A drink cannot have more than 50 servings on one order.");
+          return;
+        }
+        const updatedItem = await updateOrderItem(
+          accessToken,
+          existingItem.id,
+          existingItem.quantity + 1,
+        );
+        updatedItems = currentItems.map((item) =>
+          item.id === updatedItem.id
+            ? { ...item, quantity: updatedItem.quantity }
+            : item,
+        );
+      } else {
+        const savedItem = await addOrderItem(accessToken, orderId, recipe.recipe_id);
+        updatedItems = [
+          ...currentItems,
+          {
+            id: savedItem.id,
+            recipeId: savedItem.recipes_id,
+            name: recipe.name,
+            description: recipe.description,
+            quantity: savedItem.quantity,
+            unitPrice: Number(savedItem.unit_price),
+            modifiers: savedItem.special_instructions ?? undefined,
+          },
+        ];
+      }
+
+      if (requestId === orderLoadRequest.current) {
+        setItems(updatedItems);
+        setSelectedOrder((currentOrder) =>
+          currentOrder?.id === orderId && currentOrder.status === "OPEN"
+            ? { ...currentOrder, status: "IN_PROGRESS" }
+            : currentOrder,
+        );
+      }
+      await refreshSelectedOrder(orderId);
+    } catch (error) {
+      if (requestId === orderLoadRequest.current) {
+        setCartError(
+          error instanceof Error ? error.message : "Unable to save this drink.",
+        );
+      }
+    }
+  }
+
+  async function addToCart(recipeId: number) {
+    if (!selectedOrder) {
+      setPendingRecipeId(recipeId);
+      setIsTableSelectionOpen(true);
       return;
     }
 
-    setCartsByTable((currentCarts) => ({
-      ...currentCarts,
-      [table]: (currentCarts[table] ?? [])
-        .map((item) =>
-          item.id === itemId
-            ? { ...item, quantity: newQuantity }
-            : item,
-        )
-        .filter((item) => (item.quantity ?? 0) > 0),
-    }));
+    await addRecipeToOrder(selectedOrder, recipeId, items);
+  }
+
+  function handleCreateOrder() {
+    setPendingRecipeId(null);
+    setNewOrderError(null);
+    setCartError(null);
+    setIsTableSelectionOpen(true);
+  }
+
+  async function handleSelectTable(tableNumber: string) {
+    const recipeId = pendingRecipeId;
+    setIsTableSelectionOpen(false);
+    setPendingRecipeId(null);
+
+    if (recipeId !== null) {
+      const existingOrder = orders.find(
+        (order) => order.table_number === tableNumber,
+      );
+      if (existingOrder) {
+        const loadedItems = await handleSelectOrder(existingOrder);
+        if (loadedItems !== null) {
+          await addRecipeToOrder(existingOrder, recipeId, loadedItems);
+        }
+        return;
+      }
+    }
+
+    try {
+      setNewOrderError(null);
+      setCartError(null);
+      const requestId = ++orderLoadRequest.current;
+      const order = await createOrder(accessToken, tableNumber);
+      if (requestId === orderLoadRequest.current) {
+        setItems([]);
+        setSelectedOrder(order);
+        if (recipeId !== null) {
+          await addRecipeToOrder(order, recipeId, []);
+        } else {
+          await refreshSelectedOrder(order.id);
+        }
+      }
+    } catch (error) {
+      setNewOrderError(
+        error instanceof Error ? error.message : "Unable to create order.",
+      );
+    }
+  }
+
+  // Update one cart item's quantity, removing it when its quantity reaches zero.
+  async function updateCartQuantity(itemId: number, newQuantity: number) {
+    const orderId = selectedOrder?.id;
+    const item = items.find((cartItem) => cartItem.id === itemId);
+    if (orderId === undefined || !item) return;
+
+    try {
+      setCartError(null);
+      if (newQuantity <= 0) {
+        const deleted = await deleteOrderItem(accessToken, itemId);
+        if (!deleted) {
+          throw new Error("The drink could not be removed from the order.");
+        }
+        if (selectedOrder?.id === orderId) {
+          setItems((currentItems) =>
+            currentItems.filter((cartItem) => cartItem.id !== itemId),
+          );
+        }
+        await refreshSelectedOrder(orderId);
+        return;
+      }
+
+      if (newQuantity > 50) {
+        setCartError("A drink cannot have more than 50 servings on one order.");
+        return;
+      }
+
+      const updatedItem = await updateOrderItem(accessToken, itemId, newQuantity);
+      if (selectedOrder?.id === orderId) {
+        setItems((currentItems) =>
+          currentItems.map((cartItem) =>
+            cartItem.id === updatedItem.id
+              ? { ...cartItem, quantity: updatedItem.quantity }
+              : cartItem,
+          ),
+        );
+      }
+      await refreshSelectedOrder(orderId);
+    } catch (error) {
+      if (selectedOrder?.id === orderId) {
+        setCartError(
+          error instanceof Error ? error.message : "Unable to update the order.",
+        );
+      }
+    }
+  }
+
+  async function handleCheckout() {
+    if (!selectedOrder) {
+      setCartError("Select an order before completing checkout.");
+      return;
+    }
+    if (items.length === 0) {
+      setCartError("Add at least one drink before completing the order.");
+      return;
+    }
+
+    const orderId = selectedOrder.id;
+    try {
+      setCartError(null);
+      setCheckoutMessage(null);
+      const completedOrder = await completeOrder(accessToken, orderId);
+      await reloadOrders();
+
+      if (selectedOrder?.id === orderId) {
+        setSelectedOrder(null);
+        setItems([]);
+      }
+      setCheckoutMessage(
+        `Order ORD-${completedOrder.id} marked completed. No payment was processed.`,
+      );
+    } catch (error) {
+      if (selectedOrder?.id === orderId) {
+        setCartError(
+          error instanceof Error ? error.message : "Unable to complete the order.",
+        );
+      }
+    }
+  }
+
+  async function handleCancelOrder() {
+    if (!selectedOrder) {
+      setCartError("Select an order before cancelling.");
+      return;
+    }
+
+    const orderId = selectedOrder.id;
+    if (!window.confirm(`Cancel order ORD-${orderId}? This cannot be undone.`)) {
+      return;
+    }
+
+    try {
+      setCartError(null);
+      setCheckoutMessage(null);
+      const cancelledOrder = await cancelOrder(accessToken, orderId);
+      await reloadOrders();
+
+      if (selectedOrder?.id === orderId) {
+        setSelectedOrder(null);
+        setItems([]);
+      }
+      setCheckoutMessage(`Order ORD-${cancelledOrder.id} cancelled.`);
+    } catch (error) {
+      if (selectedOrder?.id === orderId) {
+        setCartError(
+          error instanceof Error ? error.message : "Unable to cancel the order.",
+        );
+      }
+    }
   }
 
   //JSX
@@ -172,6 +388,14 @@ export default function RecommendationsPage({ activePage, onNavigate, accessToke
         {recommendationsError && (
           <p role="alert">{recommendationsError}</p>
         )}
+
+        {ordersError && (
+          <p role="alert">{ordersError}</p>
+        )}
+
+        {newOrderError && <p role="alert">{newOrderError}</p>}
+        {cartError && <p role="alert">{cartError}</p>}
+        {checkoutMessage && <p role="status">{checkoutMessage}</p>}
 
         {recommendations === null && recommendationsError === null && (
           <p>Loading recommendations...</p>
@@ -193,7 +417,7 @@ export default function RecommendationsPage({ activePage, onNavigate, accessToke
               description={drink.reason}
               price={Number(drink.base_price)}
             />
-          ))}     
+          ))}
         </RecommendationSection>
         <RecommendationSection
           title="Popular"
@@ -239,36 +463,27 @@ export default function RecommendationsPage({ activePage, onNavigate, accessToke
           }
         </RecommendationSection>
       </main>
-      {pendingRecipeId !== null && (
-      <TableSelection
-        onSelect={(table) => {
-          const recipeId = pendingRecipeId;
-
-          setSelectedTable(table);
-          setPendingRecipeId(null);
-
-          if (recipeId !== null) {
-            void addToCart(recipeId, table);
-          }
-        }}
-        onClose={() => {
-          setPendingRecipeId(null);
-        }}
-      />
-      )}
-      <OrderCart 
-          orderNumber={selectedTable ?? ""}
-          openedAt="9:45 AM"
-          tableName={selectedTable ?? "Select a table"}
-          serverName="Sam"
-          guestCount={2}
-          taxRate={0.15}
-          items={items}
-          activeOrders={tableOrders}
-          onSelectedTable={(order) => {
-            setSelectedTable(order.tableName);
+      {isTableSelectionOpen && (
+        <TableSelection
+          onSelect={(table) => void handleSelectTable(table)}
+          onClose={() => {
+            setIsTableSelectionOpen(false);
+            setPendingRecipeId(null);
           }}
-          onUpdateQuantity={updateCartQuantity}
+        />
+      )}
+      <OrderCart
+        selectedOrder={selectedOrder}
+        activeOrders={orders}
+        onSelectOrder={(order) => {
+          void handleSelectOrder(order);
+        }}
+        taxRate={SALES_TAX_PERCENT / 100}
+        items={items}
+        onUpdateQuantity={updateCartQuantity}
+        onCheckout={handleCheckout}
+        onCancelOrder={handleCancelOrder}
+        onCreateOrder={handleCreateOrder}
       />
     </div>
   );
