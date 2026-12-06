@@ -1,0 +1,14 @@
+# HTTP API and ASGI server
+fastapi~=0.165.0
+uvicorn
+
+# Request and response schemas
+pydantic~=2.14.4
+
+# Database access
+SQLAlchemy==2.1.9
+PyMySQL
+
+# Environment configuration and inventory-service client
+python-dotenv
+httpx
