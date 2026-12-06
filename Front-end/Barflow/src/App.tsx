@@ -8,6 +8,7 @@ import BillsPage from './bills/BillsPage'
 import DiscountsPage from './discounts/DiscountsPage'
 import ActivityPage from './activity/ActivityPage'
 import type { SidebarPage } from './navigation/Sidebar'
+import { clearRole } from './services/permissions'
 import './App.css'
 
 export default function App() {
@@ -36,6 +37,7 @@ export default function App() {
 // it will be passed as a prop to the Header component
 
   function handleDisconnect() {
+    clearRole()
     setAccessToken(null)
     setConnectedUsername('')
     setUsername('')
@@ -48,15 +50,15 @@ export default function App() {
   function renderPage(token: string) {
     switch (page) {
       case 'Sales':
-        return <RecommendationsPage activePage={page} onNavigate={setPage} accessToken={token} />
+        return <RecommendationsPage activePage={page} onNavigate={setPage} accessToken={token}/>
       case 'Bills':
-        return <BillsPage activePage={page} onNavigate={setPage} accessToken={token} />
+        return <BillsPage activePage={page} onNavigate={setPage} accessToken={token}/>
       case 'Inventory':
-        return <InventoryPage activePage={page} onNavigate={setPage} accessToken={token} />
+        return <InventoryPage activePage={page} onNavigate={setPage} accessToken={token}/>
       case 'Discounts':
-        return <DiscountsPage activePage={page} onNavigate={setPage} accessToken={token} />
+        return <DiscountsPage activePage={page} onNavigate={setPage} accessToken={token}/>
       case 'Activity':
-        return <ActivityPage activePage={page} onNavigate={setPage} accessToken={token} />
+        return <ActivityPage activePage={page} onNavigate={setPage} accessToken={token}/>
     }
   }
 

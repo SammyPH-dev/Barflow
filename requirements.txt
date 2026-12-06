@@ -1,14 +1,10 @@
-pwdlib~=0.4.2
-pwdlib[argon2]
+pwdlib[argon2]~=0.4.2
 fastapi~=0.165.0
 httpx
 PyJWT~=2.15.1
-pydantic~=2.14.4
-pydantic[email]
+pydantic[email]~=2.14.4
 uvicorn
 httpx2
-pytest
-pytest-cov
 python-dotenv
 SQLAlchemy==2.1.9
 PyMySQL

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from ..model import Base, Discount
-from ..schema import DiscountCreate, DiscountUpdate
+from ..schema import DiscountBestItem, DiscountBestRequest, DiscountCreate, DiscountUpdate
 from ..service import DiscountService
 
 #
@@ -109,10 +109,10 @@ def test_create_discount_persists_record(session_factory):
     with session_factory() as verification_session:
         stored = verification_session.get(Discount, discount_id)
 
-    assert stored is not None
-    assert stored.promo_code == "SAVE10"
-    assert stored.expired_at == datetime(2099, 1, 1)
-    assert stored.recipe_ids == [1]
+        assert stored is not None
+        assert stored.promo_code == "SAVE10"
+        assert stored.expired_at == datetime(2099, 1, 1)
+        assert stored.recipe_ids == [1]
 
 
 def test_fetch_discount_returns_none_for_missing_id(db):
@@ -134,20 +134,18 @@ def test_update_discount_changes_only_provided_fields(db):
     discount = service.create_discount(db, make_discount("ORIGINAL", is_active=True))
 
     assert discount is not None
+    new_expiry = datetime(2030, 1, 1)
     updated = service.update_discount(
         db,
         discount.id,
-        DiscountUpdate(
-            rate=Decimal("0.25"),
-            expired_at=datetime(2030, 1, 1),
-        ),
+        DiscountUpdate(rate=Decimal("0.25"), expired_at=new_expiry),
     )
 
     assert updated is not None
     assert updated.promo_code == "ORIGINAL"
     assert updated.rate == Decimal("0.25")
     assert updated.is_active is True
-    assert updated.expired_at == datetime(2030, 1, 1)
+    assert updated.expired_at == new_expiry
 
 
 def test_update_discount_returns_none_for_missing_id(db):
@@ -244,6 +242,62 @@ def test_discount_validation_api_returns_discount_and_eligible_recipes(client):
         "rate": "0.1000",
         "eligible_recipe_ids": [2],
     }
+
+
+def test_find_best_discount_uses_greatest_savings(db):
+    service = DiscountService()
+    smaller_savings = service.create_discount(
+        db,
+        make_discount("SMALLER-SAVINGS", rate=Decimal("0.50"), recipe_ids=(1,)),
+    )
+    greater_savings = service.create_discount(
+        db,
+        make_discount("GREATER-SAVINGS", rate=Decimal("0.20"), recipe_ids=(2,)),
+    )
+    service.create_discount(
+        db,
+        make_discount(
+            "INACTIVE",
+            rate=Decimal("1.00"),
+            is_active=False,
+            recipe_ids=(2,),
+        ),
+    )
+    service.create_discount(
+        db,
+        make_discount(
+            "EXPIRED",
+            rate=Decimal("1.00"),
+            expired_at=datetime(2000, 1, 1),
+            recipe_ids=(2,),
+        ),
+    )
+
+    result = service.find_best_discount(
+        db,
+        DiscountBestRequest(
+            items=[
+                DiscountBestItem(recipe_id=1, line_total=Decimal("10.00")),
+                DiscountBestItem(recipe_id=2, line_total=Decimal("100.00")),
+            ],
+        ),
+    )
+
+    assert smaller_savings is not None
+    assert greater_savings is not None
+    assert result is not None
+    assert result.id == greater_savings.id
+    assert result.eligible_recipe_ids == [2]
+
+
+def test_find_best_discount_api_returns_null_when_no_discount_applies(client):
+    response = client.post(
+        "/api/v1/discounts/best",
+        json={"items": [{"recipe_id": 1, "line_total": "12.00"}]},
+    )
+
+    assert response.status_code == 200
+    assert response.json() is None
 
 
 @pytest.mark.parametrize(

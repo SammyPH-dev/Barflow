@@ -2,6 +2,8 @@ import importlib
 import sys
 
 import pytest
+from decimal import Decimal
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy import Column, Integer, Table, create_engine
 from sqlalchemy.orm import sessionmaker
@@ -25,6 +27,7 @@ def client(monkeypatch):
     database_module = importlib.import_module(
         "services.orders.database_connection"
     )
+    order_service_module = importlib.import_module("services.orders.service")
     app_module = importlib.import_module("services.orders.main")
 
     from services.orders.base import Base
@@ -53,9 +56,39 @@ def client(monkeypatch):
 
     app = app_module.app
     app.dependency_overrides[database_module.get_db] = override_get_db
+    monkeypatch.setattr(
+        order_service_module,
+        "lookup_recipe_prices",
+        lambda recipe_ids, authorization: {
+            recipe_id: Decimal("10.00") for recipe_id in recipe_ids
+        },
+    )
+    monkeypatch.setattr(
+        order_service_module,
+        "lookup_recipe_price",
+        lambda recipe_id, authorization: (
+            None if recipe_id == 999 else Decimal("10.00")
+        ),
+    )
+    monkeypatch.setattr(
+        order_service_module,
+        "lookup_best_discount",
+        lambda items, authorization: None,
+    )
+
+    def lookup_discount(promo_code, recipe_ids, authorization):
+        raise HTTPException(status_code=400, detail="Invalid promo code")
+
+    monkeypatch.setattr(order_service_module, "lookup_discount", lookup_discount)
 
     try:
-        with TestClient(app) as test_client:
+        with TestClient(
+            app,
+            headers={
+                "Authorization": "Bearer test-token",
+                "X-User-Id": "42",
+            },
+        ) as test_client:
             yield test_client
     finally:
         app.dependency_overrides.pop(database_module.get_db, None)
@@ -96,13 +129,18 @@ def test_create_order_success(client):
     order = response.json()
     assert order["table_number"] == "T-04"
     assert order["subtotal"] == "20.00"
-    assert order["total_amount"] == "20.00"
+    assert order["tax_gst"] == "1.00"
+    assert order["tax_qst"] == "2.00"
+    assert order["total_amount"] == "23.00"
     assert order["items"][0]["recipes_id"] == 1
 
 def test_create_order_rejects_invalid_promo_code(client):
     response = client.post(
         "/api/v1/orders/",
-        json={"promo_code": "INVALID"},
+        json={
+            "promo_code": "INVALID",
+            "items": [{"recipes_id": 1}],
+        },
     )
 
     assert response.status_code == 400
@@ -163,7 +201,7 @@ def test_update_order_status_and_tip(client):
     assert order["id"] == order_id
     assert order["status"] == "IN_PROGRESS"
     assert order["tip_amount"] == "5.00"
-    assert order["total_amount"] == "25.00"
+    assert order["total_amount"] == "28.00"
 
 
 def test_update_order_status_returns_404_for_missing_order(client):
@@ -203,7 +241,10 @@ def test_add_order_item_success(client):
 
     order_response = client.get(f"/api/v1/orders/{order_id}")
     assert order_response.status_code == 200
-    assert order_response.json()["total_amount"] == "20.00"
+    saved_order = order_response.json()
+    assert saved_order["tax_gst"] == "1.00"
+    assert saved_order["tax_qst"] == "2.00"
+    assert saved_order["total_amount"] == "23.00"
 
 
 def test_add_order_item_returns_404_for_unknown_recipe(client):

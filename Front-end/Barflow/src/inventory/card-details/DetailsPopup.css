@@ -132,8 +132,7 @@
     margin-right: auto;
 }
 
-.details__button,
-.details__icon-button {
+.details__button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -149,13 +148,7 @@
     cursor: pointer;
 }
 
-.details__icon-button {
-    width: 40px;
-    padding: 0;
-}
-
-.details__button:hover:not(:disabled),
-.details__icon-button:hover:not(:disabled) {
+.details__button:hover:not(:disabled) {
     background: #464e59;
 }
 
@@ -164,15 +157,13 @@
     color: #16191d;
 }
 
-.details__button img,
-.details__icon-button img {
+.details__button img {
     width: 18px;
     height: 18px;
 }
 
 /* Not available yet. */
-.details__button:disabled,
-.details__icon-button:disabled {
+.details__button:disabled {
     opacity: 0.5;
     cursor: not-allowed;
 }

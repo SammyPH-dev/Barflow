@@ -1,47 +1,42 @@
 //author: Jason Bussiere
-//date:2026-11-20
+
 import type { OrderCartProps } from './types'
 import './OrderCart.css'
 import { useState, useEffect, useId, useRef } from 'react';
-
 import {
-    MoreHorizontal,
     Armchair,
     ChevronDown,
     Minus,
     Plus,
-    Pencil,
-    MessageSquarePlus,
-    GitFork,
     ArrowRight,
-    CreditCard,
+    Check,
 } from 'lucide-react';
 
-
-
-
 export function OrderCart({
-    orderNumber,
-    openedAt,
+    selectedOrder,
     taxRate,
     items,
     activeOrders,
-    onSelectedTable,
+    onSelectOrder,
     onUpdateQuantity,
-    onEditItem,
-    onAddNote,
     onCheckout,
-    onSplitBill,
+    onCancelOrder,
+    onCreateOrder
 }: OrderCartProps) {
     
     const totalDrinks = items.reduce((sum, item) => sum + (item.quantity ?? 0), 0);
     const subtotal = items.reduce((sum, item) => sum + item.unitPrice * (item.quantity ?? 0), 0);
-    const taxAmount = subtotal * taxRate;
-    const totalToPay = subtotal + taxAmount;
+    const discountAmount = Number(selectedOrder?.discount_amount ?? 0);
+    const discountedSubtotal = Math.max(0, subtotal - discountAmount);
+    const taxAmount =
+        Number(selectedOrder?.tax_gst ?? 0) +
+        Number(selectedOrder?.tax_qst ?? 0);
+    const totalToPay = discountedSubtotal + taxAmount;
     const [isTableMenuOpen, setIsTableMenuOpen] = useState(false);
     const menuId = useId();
     const menuWrapperRef = useRef<HTMLDivElement>(null);
     const selectorButtonRef = useRef<HTMLButtonElement>(null);
+    const activeOrder = selectedOrder;
 
     useEffect(() => {
     if (!isTableMenuOpen) return;
@@ -72,20 +67,18 @@ export function OrderCart({
 }, [isTableMenuOpen]);
 
 
-    const activeOrder = activeOrders.find(
-        (order) => order.orderNumber === orderNumber,
-    );
-
     return (
         <aside className="order-cart">
             {/* HEADER & TABLE CONTEXT */}
             <header className="cart-header">
                 <div className="cart-title-row">
                     <h2>Current Order</h2>
-                    <button type="button" className="icon-btn" aria-label="Options">
-                        <MoreHorizontal size={20}/>
-                    </button>
+
                 </div>
+                <button type="button" className="new-order-button" onClick={() => void onCreateOrder?.()}>New Order
+                    </button>
+
+                    {/* TABLE DROPDOWN */}
                     <div className="table-selector-wrapper" ref={menuWrapperRef}>
                         <button
                             ref={selectorButtonRef}
@@ -100,10 +93,10 @@ export function OrderCart({
                             </div>
 
                             <div className="table-inform">
-                            <strong>{activeOrder?.tableName ?? "Select a table"}</strong>
+                            <strong>{activeOrder?.table_number ?? "Select an order"}</strong>
                             {activeOrder && (
                                 <span className="table-servername-guestcount">
-                                {activeOrder.serverName} · {activeOrder.guestCount} guests
+                                {activeOrder.status}
                                 </span>
                             )}
                             </div>
@@ -123,21 +116,20 @@ export function OrderCart({
                             ) : (
                             activeOrders.map((order) => (
                                 <button
-                                key={order.orderNumber}
+                                key={order.id}
                                 type="button"
                                 className="table-order-option"
-                                aria-pressed={order.orderNumber === orderNumber}
+                                aria-pressed={order.id === selectedOrder?.id}
                                 onClick={() => {
-                                    onSelectedTable?.(order);
+                                    onSelectOrder?.(order);
                                     setIsTableMenuOpen(false);
                                     selectorButtonRef.current?.focus();
                                 }}
                                 >
                                 <Armchair size={18} aria-hidden="true" />
                                 <span>
-                                    <strong>{order.tableName}</strong>
-                                    <small>
-                                    {order.orderNumber} · {order.serverName}
+                                    <strong>{order.table_number ?? `Order ${order.id}`}</strong>
+                                    <small>{`ORD-${order.id}`} · {order.status}
                                     </small>
                                 </span>
                                 </button>
@@ -148,7 +140,9 @@ export function OrderCart({
 
                 <div className="table-order-number">
                     <span >
-                        {orderNumber} - Opened at: {openedAt}
+                        {activeOrder
+                            ? `ORD-${activeOrder.id}  · ${activeOrder.status} · ${new Date(activeOrder.created_at).toLocaleTimeString()}`
+                            : "No order selected"}
                     </span>
                 </div>
             </header>
@@ -190,19 +184,12 @@ export function OrderCart({
                                 </div>
 
                                 <span className="unit-price">{item.unitPrice.toFixed(2)} $ each</span>
-
-                                <button type="button" className="icon-btn" onClick={() => onEditItem?.(item)}
-                                aria-label={`Modifer ${item.name}`}> <Pencil size={14} />
-                                </button>
                             </div>
                         </li>
                         ))}
                     </ul>
                 )}
 
-                <button type="button" className="add-note-btn" onClick={onAddNote}>
-                    <MessageSquarePlus size={16} /><span className="add-note-label">Add note</span>
-                </button>
             </section>
 
             {/* TOTALS */}
@@ -211,6 +198,12 @@ export function OrderCart({
                     <span>Subtotal</span>
                     <span>{subtotal.toFixed(2)} $</span>
                 </div>
+                {discountAmount > 0 && (
+                    <div className="total-row discount-total-row">
+                        <span>Discount</span>
+                        <span>-{discountAmount.toFixed(2)} $</span>
+                    </div>
+                )}
                 <div className="total-row">
                     <span>Sales tax ({Math.round(taxRate * 100)} %)</span>
                     <span>{taxAmount.toFixed(2)} $</span>
@@ -223,21 +216,20 @@ export function OrderCart({
             </section>
             
             <div className="primary-checkout">
-                <button type="button" className="primary-checkout-btn" onClick={() => onCheckout?.(totalToPay)}>
-                        <span className="checkout-label"><CreditCard size={14} />  Pay {totalToPay.toFixed(2)}</span>
+                <button type="button" className="primary-checkout-btn" onClick={() => void onCheckout?.()}>
+                        <span className="checkout-label"><Check size={14} /> Complete order</span>
                         <span><ArrowRight size={14} /></span>
                 </button>
-            </div>
-            
-            {/* FOOTER ACTIONS */}
-            <footer className="cart-actions">
-                <div className="secondary-action">
-                    <button type="button" className="utility-btn" onClick={onSplitBill}>
-                        <GitFork size={14} style={{transform: 'rotate(90deg)'}}/>
-                        <span>Split the bill</span>
+                {(activeOrder?.status === "OPEN" || activeOrder?.status === "IN_PROGRESS") && (
+                    <button
+                        type="button"
+                        className="cancel-order-btn"
+                        onClick={() => void onCancelOrder()}
+                    >
+                        Cancel order
                     </button>
-                </div>
-            </footer>
+                )}
+            </div>
         </aside>
     );
 }

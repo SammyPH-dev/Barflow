@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { login } from '../../services/auth' 
+import { saveRole } from '../../services/permissions'
 import './LoginCard.css'
 
 type LoginCardProps = {
@@ -22,6 +23,7 @@ export default function LoginCard({
 
     try{
       const result = await login(username, password)
+      saveRole(result.role)
       onConnect(result.access_token, result.name)
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Login failed')

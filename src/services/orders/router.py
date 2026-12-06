@@ -88,29 +88,48 @@ async def delete_order(order_id: int, db:Session = Depends(get_db)):
     response_model=OrderItemResponse,
     status_code=status.HTTP_201_CREATED,
 )
-async def add_order_item(order_id: int, data:OrderItemCreate, db:Session = Depends(get_db)):
+async def add_order_item(
+    order_id: int,
+    data: OrderItemCreate,
+    db: Session = Depends(get_db),
+    authorization: str = Header(...),
+):
     """Add an item to an order and return HTTP 201.
 
     Raises:
         HTTPException: If the order or recipe does not exist.
     """
-    created_items = order_service.add_order_item(db, order_id, [data])
+    created_items = order_service.add_order_item(
+        db,
+        order_id,
+        [data],
+        authorization=authorization,
+    )
     if not created_items:
         raise HTTPException(status_code=404, detail="Order or recipe not found")
     return created_items[0]
 
 # REMOVE ORDER ITEM
 @router.delete("/order_items/{order_item_id}", response_model=bool)
-async def remove_order_item(order_item_id: int, db:Session = Depends(get_db)):
+async def remove_order_item(
+    order_item_id: int,
+    db: Session = Depends(get_db),
+    authorization: str = Header(...),
+):
     """Remove an order item by ID, or raise HTTP 404 if it does not exist."""
     order_item=db.get(OrderItem, order_item_id)
     if order_item is None:
         raise HTTPException(status_code=404, detail="Order item not found")
-    return order_service.remove_order_item(db, order_item)
+    return order_service.remove_order_item(db, order_item, authorization)
 
 # UPDATE ORDER ITEM
 @router.put("/order_items/{order_item_id}", response_model=OrderItemResponse)
-async def update_order_item(order_item_id: int, data:OrderitemUpdate, db:Session = Depends(get_db)):
+async def update_order_item(
+    order_item_id: int,
+    data: OrderitemUpdate,
+    db: Session = Depends(get_db),
+    authorization: str = Header(...),
+):
     """Update an item's quantity or instructions and return the saved item."""
-    return order_service.update_order_item(db, order_item_id, data)
+    return order_service.update_order_item(db, order_item_id, data, authorization)
 

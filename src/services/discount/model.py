@@ -21,7 +21,7 @@ from .base import Base
 
 
 class Discount(Base):
-    """Persist a promo code and its rate, active state, and creation time.
+    """Persist a promo code, its rate, expiry, and eligible recipe IDs.
 
     A discount can be associated with multiple recipes through DiscountRecipe.
     The database constraint requires the rate to be greater than zero and no
@@ -47,10 +47,7 @@ class Discount(Base):
         server_default=func.now(),
         nullable=False,
     )
-    expired_at: Mapped[datetime] = mapped_column(
-        DateTime,
-        nullable=False,
-    )
+    expired_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
     items: Mapped[list["DiscountRecipe"]] = relationship(
         back_populates="discount",
@@ -59,12 +56,12 @@ class Discount(Base):
 
     @property
     def recipe_ids(self) -> list[int]:
-        """Return the recipe IDs associated with this discount."""
+        """Return the recipe IDs assigned to this discount."""
         return [item.recipe_id for item in self.items]
 
 
 class DiscountRecipe(Base):
-    """Associate a discount with a recipe by their IDs."""
+    """Associate a discount with a recipe ID owned by another service."""
 
     __tablename__ = "discount_recipes"
 
@@ -74,6 +71,4 @@ class DiscountRecipe(Base):
     )
     recipe_id: Mapped[int] = mapped_column(Integer, primary_key=True)
 
-    discount: Mapped["Discount"] = relationship(back_populates="items")
-
-#
+    discount: Mapped[Discount] = relationship(back_populates="items")
