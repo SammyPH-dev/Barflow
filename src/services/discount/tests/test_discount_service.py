@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from ..model import Base, Discount
-from ..schema import DiscountCreate, DiscountUpdate
+from ..schema import DiscountBestItem, DiscountBestRequest, DiscountCreate, DiscountUpdate
 from ..service import DiscountService
 
 #
@@ -242,6 +242,62 @@ def test_discount_validation_api_returns_discount_and_eligible_recipes(client):
         "rate": "0.1000",
         "eligible_recipe_ids": [2],
     }
+
+
+def test_find_best_discount_uses_greatest_savings(db):
+    service = DiscountService()
+    smaller_savings = service.create_discount(
+        db,
+        make_discount("SMALLER-SAVINGS", rate=Decimal("0.50"), recipe_ids=(1,)),
+    )
+    greater_savings = service.create_discount(
+        db,
+        make_discount("GREATER-SAVINGS", rate=Decimal("0.20"), recipe_ids=(2,)),
+    )
+    service.create_discount(
+        db,
+        make_discount(
+            "INACTIVE",
+            rate=Decimal("1.00"),
+            is_active=False,
+            recipe_ids=(2,),
+        ),
+    )
+    service.create_discount(
+        db,
+        make_discount(
+            "EXPIRED",
+            rate=Decimal("1.00"),
+            expired_at=datetime(2000, 1, 1),
+            recipe_ids=(2,),
+        ),
+    )
+
+    result = service.find_best_discount(
+        db,
+        DiscountBestRequest(
+            items=[
+                DiscountBestItem(recipe_id=1, line_total=Decimal("10.00")),
+                DiscountBestItem(recipe_id=2, line_total=Decimal("100.00")),
+            ],
+        ),
+    )
+
+    assert smaller_savings is not None
+    assert greater_savings is not None
+    assert result is not None
+    assert result.id == greater_savings.id
+    assert result.eligible_recipe_ids == [2]
+
+
+def test_find_best_discount_api_returns_null_when_no_discount_applies(client):
+    response = client.post(
+        "/api/v1/discounts/best",
+        json={"items": [{"recipe_id": 1, "line_total": "12.00"}]},
+    )
+
+    assert response.status_code == 200
+    assert response.json() is None
 
 
 @pytest.mark.parametrize(

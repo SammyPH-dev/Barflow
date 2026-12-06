@@ -43,7 +43,7 @@ class Order(Base):
 
     #Foreign keys linking to sibling domain tables
     bartender_id: Mapped[Optional[int]] = mapped_column(
-        ForeignKey("employes.id", ondelete="SET NULL"),
+        Integer,
         nullable=True,
         index=True,
     )
