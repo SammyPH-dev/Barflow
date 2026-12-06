@@ -1,10 +1,25 @@
 services:
-  
 
+  # React frontend. Nginx serves the built app and forwards /api requests to the gateway.
+  ui:
+    build:
+      # Use the frontend folder as the Docker build context.
+      context: ./Front-end/Barflow
+      dockerfile: Dockerfile
+    ports:
+      # Host port 3000 -> Nginx port 80 in the container.
+      - "3000:80"
+    # Start the gateway before the frontend.
+    depends_on:
+      - gateway
+
+  # API gateway routes frontend API requests to the backend services.
   gateway:
       build:
+        # Backend services share the repository-root Python Dockerfile.
         context: .
         dockerfile: Dockerfile
+      # Start the gateway ASGI application and listen on all container interfaces.
       command:
         - uvicorn
         - src.gateway.main:app
@@ -12,6 +27,7 @@ services:
         - 0.0.0.0
         - --port
         - "8000"
+      # Internal service addresses use Compose service names.
       environment:
         LOGIN_SERVICE_URL: "http://login:8001"
         INVENTORY_SERVICE_URL: "http://inventory:8002"
@@ -19,9 +35,12 @@ services:
         RECIPES_SERVICE_URL: "http://recipes:8004"
         RECOMMENDATIONS_SERVICE_URL: "http://recommender:8005"
         DISCOUNT_SERVICE_URL: "http://discount:8006"
+        # Compose reads this required secret from the root .env file.
         JWT_SECRET_KEY: "${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in the root ..env file}"
       ports:
+        # Publish the gateway on host port 8000.
         - "8000:8000"
+      # Start the services that the gateway routes requests to.
       depends_on:
         - inventory
         - login
@@ -30,10 +49,12 @@ services:
         - discount
         - recipes
 
+  # Authentication and user-login API.
   login:
     build:
       context: .
       dockerfile: Dockerfile
+    # Start the login service on container port 8001.
     command:
       - uvicorn
       - src.services.login.main:app
@@ -41,17 +62,21 @@ services:
       - 0.0.0.0
       - --port
       - "8001"
+    # Database and signing-secret configuration; GATEWAY_URL is the internal gateway address.
     environment:
       DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL in the root .env file}"
       JWT_SECRET_KEY: "${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in the root ..env file}"
       GATEWAY_URL: "http://gateway:8000"
     ports:
+      # Publish the login service on host port 8001.
       - "8001:8001"
 
+  # Inventory API.
   inventory:
     build:
       context: .
       dockerfile: Dockerfile
+    # Start the inventory service on container port 8002.
     command:
       - uvicorn
       - src.services.inventory.main:app
@@ -59,16 +84,19 @@ services:
       - 0.0.0.0
       - --port
       - "8002"
+    # Database connection and internal gateway address.
     environment:
       DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL in the root .env file}"
       GATEWAY_URL: "http://gateway:8000"
     ports:
       - "8002:8002"
 
+  # Orders API.
   orders:
     build:
       context: .
       dockerfile: Dockerfile
+    # Start the orders service on container port 8003.
     command:
       - uvicorn
       - src.services.orders.main:app
@@ -76,16 +104,19 @@ services:
       - 0.0.0.0
       - --port
       - "8003"
+    # Database connection and internal gateway address.
     environment:
       DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL in the root .env file}"
       GATEWAY_URL: "http://gateway:8000"
     ports:
       - "8003:8003"
 
+  # Recipes API.
   recipes:
     build:
       context: .
       dockerfile: Dockerfile
+    # Start the recipes service on container port 8004.
     command:
       - uvicorn
       - src.services.recipes.main:app
@@ -93,16 +124,19 @@ services:
       - 0.0.0.0
       - --port
       - "8004"
+    # Database connection and internal gateway address.
     environment:
       DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL in the root .env file}"
       GATEWAY_URL: "http://gateway:8000"
     ports:
       - "8004:8004"
 
+  # Recommendations API.
   recommender:
     build:
       context: .
       dockerfile: Dockerfile
+    # Start the recommender service on container port 8005.
     command:
       - uvicorn
       - src.services.recommender.main:app
@@ -110,16 +144,19 @@ services:
       - 0.0.0.0
       - --port
       - "8005"
+    # Database connection and internal gateway address.
     environment:
       DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL in the root .env file}"
       GATEWAY_URL: "http://gateway:8000"
     ports:
       - "8005:8005"
 
+  # Discounts API.
   discount:
     build:
       context: .
       dockerfile: Dockerfile
+    # Start the discount service on container port 8006.
     command:
       - uvicorn
       - src.services.discount.main:app
@@ -127,6 +164,7 @@ services:
       - 0.0.0.0
       - --port
       - "8006"
+    # Database connection and internal gateway address.
     environment:
       DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL in the root .env file}"
       GATEWAY_URL: "http://gateway:8000"
