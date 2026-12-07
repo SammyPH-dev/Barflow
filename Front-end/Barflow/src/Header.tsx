@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import logo from "./assets/logo2.png";
+import lockIcon from "./assets/lock.svg";
 import "./Header.css";
 
 type HeaderProps = {
@@ -50,7 +52,7 @@ export default function Header({
     // this is the left part of the header that contains logo, brand name and the current page
     <header className="header">
       <div className="header__left">
-        <img className="header__logo" src="/src/assets/logo2.png" alt="logo" />
+        <img className="header__logo" src={logo} alt="logo" />
         <span className="header__brand">BARFLOW</span>
         <span className="header__sep">/</span>
         <span className="header__page">{page}</span>
@@ -69,7 +71,7 @@ export default function Header({
           </>
         ) : (
           <span className="header__access">
-            <img src="/src/assets/lock.svg" alt="" width={14} height={14} />
+            <img src={lockIcon} alt="" width={14} height={14} />
             locked
           </span>
         )}

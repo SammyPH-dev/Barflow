@@ -5,12 +5,13 @@ import discountIcon from "../../assets/rabais.svg"
 
 type RecipeDetailsProps = {
     recipe: Recipe
+    onDiscount: () => void
     onClose: () => void
 }
 
 
 // Details of a recipe shown in a popup
-export default function RecipeDetails({ recipe, onClose }: RecipeDetailsProps) {
+export default function RecipeDetails({ recipe, onDiscount, onClose }: RecipeDetailsProps) {
     const isDiscounted = recipe.discountCents > 0
     const currentPrice = recipe.priceCents - recipe.discountCents
 
@@ -49,8 +50,7 @@ export default function RecipeDetails({ recipe, onClose }: RecipeDetailsProps) {
                     <button type="button" className="details__button" autoFocus onClick={onClose}>
                         Close
                     </button>
-                    {/* TODO: enable when the discount and recipe services can be reached through the API Gateway */}
-                    <button type="button" className="details__button details__button--discount" disabled title="Coming soon">
+                    <button type="button" className="details__button details__button--discount" onClick={onDiscount}>
                         <img src={discountIcon} alt="" />
                         Discount
                     </button>

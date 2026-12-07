@@ -167,3 +167,29 @@
     opacity: 0.5;
     cursor: not-allowed;
 }
+
+/* Smaller popup: the confirmation after a "+". */
+.details-popup--small {
+    width: min(380px, calc(100vw - 32px));
+}
+
+.details__message {
+    margin: 12px 0 0;
+    color: #a3a8b1;
+    line-height: 1.5;
+}
+
+/* Only one button, on the right. */
+.details__actions--end {
+    justify-content: flex-end;
+}
+
+.details__actions--end > :first-child {
+    margin-right: 0;
+}
+
+/* "+" in the ingredient details: same size as the other buttons, square. */
+.details__button--add {
+    width: 40px;
+    padding: 0;
+}

@@ -1,5 +1,6 @@
 import { useState } from "react"
 import IngredientDetails from "../card-details/IngredientDetails"
+import PlusIcon from "../PlusIcon"
 import { formatQuantity } from "../utils/format"
 import type { InventoryItem } from "../types"
 
@@ -42,10 +43,10 @@ export default function IngredientCard({ item, onAdd }: IngredientCardProps) {
                 title="Add to the supplier order"
                 onClick={onAdd}
             >
-                +
+                <PlusIcon />
             </button>
 
-            {isSelected && <IngredientDetails item={item} onClose={closeDetails} />}
+            {isSelected && <IngredientDetails item={item} onAdd={onAdd} onClose={closeDetails} />}
         </article>
     )
 }
