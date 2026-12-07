@@ -1,15 +1,17 @@
 import DetailsPopup from "./DetailsPopup"
+import PlusIcon from "../PlusIcon"
 import { formatDate, formatDecimalMoney, formatQuantity } from "../utils/format"
 import type { InventoryItem } from "../types"
 
 type IngredientDetailsProps = {
     item: InventoryItem
+    onAdd: () => void
     onClose: () => void
 }
 
 
 // Details of an ingredient shown in a popup
-export default function IngredientDetails({ item, onClose }: IngredientDetailsProps) {
+export default function IngredientDetails({ item, onAdd, onClose }: IngredientDetailsProps) {
     return (
         <DetailsPopup label={`Details of ${item.name}`} onClose={onClose}>
             <header className="details__header">
@@ -49,6 +51,15 @@ export default function IngredientDetails({ item, onClose }: IngredientDetailsPr
                 <div className="details__actions">
                     <button type="button" className="details__button" autoFocus onClick={onClose}>
                         Close
+                    </button>
+                    <button
+                        type="button"
+                        className="details__button details__button--add"
+                        aria-label={`Add 1 ${item.name} to the supplier order`}
+                        title="Add to the supplier order"
+                        onClick={onAdd}
+                    >
+                        <PlusIcon />
                     </button>
                 </div>
             </div>

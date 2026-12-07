@@ -13,11 +13,16 @@ import { isCurrentDiscount, isExpiredDiscount } from "./discountUtils";
 import type { PageProps } from "../navigation/pageProps";
 import type { DiscountResponse } from "./types";
 
+type DiscountsPageProps = PageProps & {
+    preselectedRecipeId?: number | null;
+};
+
 export default function DiscountsPage({
     activePage,
     onNavigate,
     accessToken,
-}: PageProps) {
+    preselectedRecipeId,
+}: DiscountsPageProps) {
     const {
         recipes,
         recipeLoadError,
@@ -65,6 +70,7 @@ export default function DiscountsPage({
                         accessToken={accessToken}
                         recipes={recipes}
                         recipeLoadError={recipeLoadError}
+                        initialRecipeId={preselectedRecipeId}
                         onCreated={reload}
                     />
                 </section>

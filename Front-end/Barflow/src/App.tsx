@@ -19,6 +19,8 @@ export default function App() {
   const [page, setPage] = useState<SidebarPage>('Sales')
   const [username, setUsername] = useState('')
   const [connectedUsername, setConnectedUsername] = useState('')
+  // Recipe chosen with the Discount button of the Inventory page: preselected on the Discounts page
+  const [discountRecipeId, setDiscountRecipeId] = useState<number | null>(null)
 
 // this function handles the connection of the user
 // it takes the access token and the username as parameters
@@ -41,7 +43,20 @@ export default function App() {
     setAccessToken(null)
     setConnectedUsername('')
     setUsername('')
+    setDiscountRecipeId(null)
     setPage('Sales')
+  }
+
+  // Sidebar navigation: a page opened this way never has a preselected recipe
+  function navigate(newPage: SidebarPage) {
+    setDiscountRecipeId(null)
+    setPage(newPage)
+  }
+
+  // Discount button of a recipe (Inventory page): opens the Discounts page with that recipe selected
+  function openDiscountFor(recipeId: number) {
+    setDiscountRecipeId(recipeId)
+    setPage('Discounts')
   }
 
 
@@ -50,15 +65,15 @@ export default function App() {
   function renderPage(token: string) {
     switch (page) {
       case 'Sales':
-        return <RecommendationsPage activePage={page} onNavigate={setPage} accessToken={token}/>
+        return <RecommendationsPage activePage={page} onNavigate={navigate} accessToken={token}/>
       case 'Bills':
-        return <BillsPage activePage={page} onNavigate={setPage} accessToken={token}/>
+        return <BillsPage activePage={page} onNavigate={navigate} accessToken={token}/>
       case 'Inventory':
-        return <InventoryPage activePage={page} onNavigate={setPage} accessToken={token}/>
+        return <InventoryPage activePage={page} onNavigate={navigate} accessToken={token} onDiscountRecipe={openDiscountFor}/>
       case 'Discounts':
-        return <DiscountsPage activePage={page} onNavigate={setPage} accessToken={token}/>
+        return <DiscountsPage activePage={page} onNavigate={navigate} accessToken={token} preselectedRecipeId={discountRecipeId}/>
       case 'Activity':
-        return <ActivityPage activePage={page} onNavigate={setPage} accessToken={token}/>
+        return <ActivityPage activePage={page} onNavigate={navigate} accessToken={token}/>
     }
   }
 

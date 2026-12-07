@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { login } from '../../services/auth' 
 import { saveRole } from '../../services/permissions'
+import eyeIcon from '../../assets/eye.svg'
 import './LoginCard.css'
 
 type LoginCardProps = {
@@ -66,7 +67,7 @@ export default function LoginCard({
               onClick={() => setShowPassword(!showPassword)}
               type="button"
             >
-              <img src="/src/assets/eye.svg" alt="" />
+              <img src={eyeIcon} alt="" />
             </button>
           </div>
         </div>
