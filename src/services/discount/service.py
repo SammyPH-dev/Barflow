@@ -4,20 +4,48 @@ from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional
 
+from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .model import Discount, DiscountRecipe
+from .model import Discount, DiscountRecipe, DiscountType
 from .schema import (
+    DiscountBestItem,
     DiscountBestRequest,
     DiscountCreate,
     DiscountUpdate,
     DiscountValidateRequest,
-    DiscountValidateResponse
+    DiscountValidateResponse,
 )
 
 
 # Author: Jason
+
+def _calculate_savings(
+    discount_type: DiscountType,
+    amount: Decimal,
+    items: list[DiscountBestItem],
+) -> Decimal:
+    eligible_subtotal = sum(
+        (item.line_total for item in items),
+        start=Decimal("0.00"),
+    )
+    if discount_type == DiscountType.PERCENTAGE:
+        savings = eligible_subtotal * amount / Decimal("100")
+    else:
+        savings = sum(
+            (
+                min(amount * item.quantity, item.line_total)
+                for item in items
+            ),
+            start=Decimal("0.00"),
+        )
+
+    return min(savings, eligible_subtotal).quantize(
+        Decimal("0.01"),
+        rounding=ROUND_HALF_UP,
+    )
+
 
 class DiscountService():
     """Create, retrieve, update, and delete discounts using a SQLAlchemy session."""
@@ -35,8 +63,9 @@ class DiscountService():
             return None
 
         discount = Discount(
-            rate=data.rate,
             promo_code=data.promo_code,
+            discount_type=data.discount_type,
+            amount=data.amount,
             is_active=data.is_active,
             expired_at=data.expired_at,
             items=[
@@ -80,11 +109,20 @@ class DiscountService():
         if discount is None:
             return None
 
+        discount_type = data.discount_type or discount.discount_type
+        amount = data.amount if data.amount is not None else discount.amount
+        if (
+            discount_type == DiscountType.PERCENTAGE
+            and amount > Decimal("100")
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Percentage discounts cannot exceed 100",
+            )
         if data.promo_code is not None:
             discount.promo_code = data.promo_code
-
-        if data.rate is not None:
-            discount.rate=data.rate
+        discount.discount_type = discount_type
+        discount.amount = amount
 
         if data.is_active is not None:
             discount.is_active=data.is_active
@@ -141,7 +179,8 @@ class DiscountService():
 
         return DiscountValidateResponse(
             id=discount.id,
-            rate=discount.rate,
+            discount_type=discount.discount_type,
+            amount=discount.amount,
             eligible_recipe_ids=eligible_recipe_ids
         )
 
@@ -151,7 +190,7 @@ class DiscountService():
             data: DiscountBestRequest,
     ) -> Optional[DiscountValidateResponse]:
         """Return the active discount that saves the most on these order lines."""
-        best: tuple[Decimal, Decimal, int, DiscountValidateResponse] | None = None
+        best: tuple[Decimal, int, DiscountValidateResponse] | None = None
 
         for discount in self.fetch_all_discounts(db):
             if not discount.is_active:
@@ -169,30 +208,27 @@ class DiscountService():
             if not eligible_recipe_ids:
                 continue
 
-            eligible_subtotal = sum(
-                (
-                    item.line_total
-                    for item in data.items
-                    if item.recipe_id in assigned_recipe_ids
-                ),
-                start=Decimal("0.00"),
-            )
-            savings = (eligible_subtotal * discount.rate).quantize(
-                Decimal("0.01"),
-                rounding=ROUND_HALF_UP,
+            eligible_items = [
+                item
+                for item in data.items
+                if item.recipe_id in assigned_recipe_ids
+            ]
+            savings = _calculate_savings(
+                discount.discount_type,
+                discount.amount,
+                eligible_items,
             )
             candidate = (
                 savings,
-                discount.rate,
                 -discount.id,
                 DiscountValidateResponse(
                     id=discount.id,
-                    rate=discount.rate,
+                    discount_type=discount.discount_type,
+                    amount=discount.amount,
                     eligible_recipe_ids=eligible_recipe_ids,
                 ),
             )
-            if best is None or candidate[:3] > best[:3]:
+            if best is None or candidate[:2] > best[:2]:
                 best = candidate
 
-        return best[3] if best is not None else None
-#
+        return best[2] if best is not None else None

@@ -1,12 +1,16 @@
 //author: Jason
 
 import { Ban, Tag, Trash2 } from "lucide-react";
+import { formatMoney } from "../inventory/utils/format";
 import type { DiscountResponse } from "./types";
 
 type DiscountCardProps = {
     discount: DiscountResponse;
     isExpired: boolean;
+    isInactive: boolean;
     isDeleting: boolean;
+    isUpdating: boolean;
+    onToggleActivate: (discount: DiscountResponse) => void;
     onSelect: (discount: DiscountResponse) => void;
     onDelete: (discount: DiscountResponse) => void;
 };
@@ -14,7 +18,10 @@ type DiscountCardProps = {
 export default function DiscountCard({
     discount,
     isExpired,
+    isInactive,
     isDeleting,
+    isUpdating,
+    onToggleActivate,
     onSelect,
     onDelete,
 }: DiscountCardProps) {
@@ -29,11 +36,24 @@ export default function DiscountCard({
             >
                 <Tag size={32} aria-hidden="true" />
                 <span>{discount.promo_code}</span>
-                <span>{Number(discount.rate) * 100}% off</span>
+                <span>
+                    {discount.discount_type === "percentage"
+                        ? `${Number(discount.amount)}% off`
+                        : `${formatMoney(Math.round(Number(discount.amount) * 100))} off per item`}
+                </span>
                 <span>
                     {discount.recipe_ids.length}{" "}
                     {discount.recipe_ids.length === 1 ? "item" : "items"}
                 </span>
+                {isExpired || discount.is_active || isInactive ? (
+                    <span
+                        className={`discounts-list__status${isExpired ? " discounts-list__status--expired" : discount.is_active ? " discounts-list__status--active" : ""}`}
+                    >
+                        {isExpired ? "Expired" : discount.is_active ? "Active" : "Inactive"}
+                    </span>
+                ) : (
+                    null
+                )}
             </button>
             <button
                 type="button"
@@ -45,6 +65,15 @@ export default function DiscountCard({
             >
                 <Trash2 size={16} aria-hidden="true" />
             </button>
+            <input
+                type="checkbox"
+                className="discounts-list__toggle"
+                aria-label={`${discount.is_active ? "Deactivate" : "Activate"} discount ${discount.promo_code}`}
+                title={`${discount.is_active ? "Deactivate" : "Activate"} discount ${discount.promo_code}`}
+                checked={discount.is_active}
+                disabled={isUpdating}
+                onChange={() => onToggleActivate(discount)}
+            />
             {isExpired && (
                 <Ban className="discounts-list__expired-mark" aria-hidden="true" />
             )}
