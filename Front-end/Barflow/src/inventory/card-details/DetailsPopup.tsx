@@ -4,13 +4,14 @@ import "./DetailsPopup.css"
 
 type DetailsPopupProps = {
     label: string
+    className?: string
     onClose: () => void
     children: ReactNode
 }
 
 
 // Popup shown on top of the page, used by the recipe and ingredient details
-export default function DetailsPopup({ label, onClose, children }: DetailsPopupProps) {
+export default function DetailsPopup({ label, className, onClose, children }: DetailsPopupProps) {
     const dialogRef = useRef<HTMLDialogElement>(null)
 
     // Opens the popup when it appears, and closes it when it is removed
@@ -47,7 +48,7 @@ export default function DetailsPopup({ label, onClose, children }: DetailsPopupP
         <dialog
             ref={dialogRef}
             aria-label={label}
-            className="details-popup"
+            className={className ? `details-popup ${className}` : "details-popup"}
             onCancel={handleCancel}
             onClick={handleClick}
         >

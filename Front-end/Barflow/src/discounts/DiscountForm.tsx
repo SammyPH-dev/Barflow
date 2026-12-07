@@ -20,6 +20,7 @@ type DiscountFormProps = {
 	accessToken: string;
 	recipes: Recipe[] | null;
 	recipeLoadError: string | null;
+	initialRecipeId?: number | null;
 	onCreated: () => void;
 };
 
@@ -27,6 +28,7 @@ export default function DiscountForm({
 	accessToken,
 	recipes,
 	recipeLoadError,
+	initialRecipeId,
 	onCreated,
 }: DiscountFormProps) {
 	const [promoCode, setPromoCode] = useState("");
@@ -34,7 +36,7 @@ export default function DiscountForm({
 	const [amount, setAmount] = useState("");
 	const [expiredAt, setExpiredAt] = useState("");
 	const [isActive, setIsActive] = useState(true);
-	const [selectedRecipeId, setSelectedRecipeId] = useState<number | null>(null);
+	const [selectedRecipeId, setSelectedRecipeId] = useState<number | null>(initialRecipeId ?? null);
 	const [formError, setFormError] = useState<string | null>(null);
 	const [successMessage, setSuccessMessage] = useState<string | null>(null);
 	const [isSaving, setIsSaving] = useState(false);
@@ -195,7 +197,7 @@ export default function DiscountForm({
 						<label className="discount-form__field discount-form__field--product">
 							Menu item
 							<select
-								value={selectedRecipeId ?? ""}
+								value={selectedRecipe ? selectedRecipe.id : ""}
 								onChange={(event) =>
 									setSelectedRecipeId(
 										event.target.value === "" ? null : Number(event.target.value),

@@ -37,7 +37,12 @@
 
 /* A card that opens its details: the whole card is a button. */
 .card--clickable {
-    display: block;
+    /* A button centers its content vertically: the column keeps it at the top,
+       so the images of cards of different heights stay aligned */
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    overflow: hidden; /* the image follows the rounded corners of the card */
     width: 100%;
     height: 100%;
     text-align: left;
@@ -56,12 +61,13 @@
     outline-offset: 2px;
 }
 
+/* The image reaches the top, left and right edges of the card (like in the details popup). */
 .card__image {
     display: block;
-    width: 100%;
+    flex-shrink: 0;
+    width: calc(100% + 32px);
     height: 100px;
-    margin-bottom: 12px;
-    border-radius: 8px;
+    margin: -16px -16px 12px;
     object-fit: cover;
 }
 
@@ -79,15 +85,16 @@
     position: absolute;
     right: 16px;
     bottom: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: 32px;
     height: 32px;
+    padding: 0;
     border: none;
     border-radius: 8px;
     background: #353c46;
     color: #f4f4f1;
-    font: inherit;
-    font-size: 20px;
-    line-height: 1;
     cursor: pointer;
 }
 

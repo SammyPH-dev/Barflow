@@ -8,6 +8,8 @@ import SupplierOrderTab from "./supplier-order-tab/SupplierOrderTab"
 import InventoryTab from "./inventory-tab/InventoryTab"
 import { getInventory, placeSupplierOrder } from "./inventoryApi"
 import { getRecipes } from "./data/recipes"
+import { getDiscounts } from "../discounts/discountsApi"
+import { applyDiscounts } from "./utils/discount"
 import { decimalToCents, formatMoney } from "./utils/format"
 import { salesTaxCents } from "./utils/tax"
 import type { InventoryItem, OrderLine, Recipe } from "./types"
@@ -23,7 +25,11 @@ function errorMessage(error: unknown): string {
     return "Something went wrong. Try again."
 }
 
-export default function InventoryPage({ activePage, onNavigate, accessToken }: PageProps) {
+type InventoryPageProps = PageProps & {
+    onDiscountRecipe: (recipeId: number) => void // Discount button of a recipe: opens the Discounts page
+}
+
+export default function InventoryPage({ activePage, onNavigate, accessToken, onDiscountRecipe }: InventoryPageProps) {
     const [activeTab, setActiveTab] = useState<Tab>("inventory")
 
     // Ingredients and their stock, from the inventory service. null = not loaded yet
@@ -69,10 +75,16 @@ export default function InventoryPage({ activePage, onNavigate, accessToken }: P
     useEffect(() => {
         let ignore = false
 
-        getRecipes(accessToken)
-            .then((data) => {
+        // The discounts only adjust the prices: if they cannot be loaded, the recipes are shown without them
+        const discounts = getDiscounts(accessToken).catch((error) => {
+            console.error("Failed to load discounts:", error)
+            return []
+        })
+
+        Promise.all([getRecipes(accessToken), discounts])
+            .then(([data, discountList]) => {
                 if (!ignore) {
-                    setRecipes(data)
+                    setRecipes(applyDiscounts(data, discountList))
                 }
             })
             .catch((error) => {
@@ -183,7 +195,7 @@ export default function InventoryPage({ activePage, onNavigate, accessToken }: P
             )
         }
 
-        return <InventoryTab recipes={recipes} ingredients={ingredients} onAddToOrder={addToOrder} />
+        return <InventoryTab recipes={recipes} ingredients={ingredients} onAddToOrder={addToOrder} onDiscountRecipe={onDiscountRecipe} />
     }
 
     return (

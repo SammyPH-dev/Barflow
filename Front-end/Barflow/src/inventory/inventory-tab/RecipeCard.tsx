@@ -4,10 +4,11 @@ import type { Recipe } from "../types"
 
 type RecipeCardProps = {
     recipe: Recipe
+    onDiscount: () => void // Discount button: opens the Discounts page with this recipe selected
 }
 
 // A recipe card. Clicking it opens the details in a popup
-export default function RecipeCard({ recipe }: RecipeCardProps) {
+export default function RecipeCard({ recipe, onDiscount }: RecipeCardProps) {
     const [isSelected, setIsSelected] = useState(false)
 
     function openDetails() {
@@ -26,7 +27,7 @@ export default function RecipeCard({ recipe }: RecipeCardProps) {
                 <span className="card__text">{recipe.description}</span>
             </button>
 
-            {isSelected && <RecipeDetails recipe={recipe} onClose={closeDetails} />}
+            {isSelected && <RecipeDetails recipe={recipe} onDiscount={onDiscount} onClose={closeDetails} />}
         </article>
     )
 }
