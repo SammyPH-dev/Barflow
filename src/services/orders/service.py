@@ -1,19 +1,26 @@
 """Business logic for order, order-item, pricing, and total calculations."""
 
 import os
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Optional
 
-from fastapi import HTTPException, Header, status
 import httpx
+from fastapi import Header, HTTPException, status
 from pydantic import ValidationError
 from sqlalchemy import select
-
-from .schema import DiscountValidationResponse, RecipePriceResponse
-
-from .model import Order, OrderItem, OrderStatus, Order
-from .schema import OrderCreate, OrderItemCreate, OrderStatusUpdate, OrderitemUpdate
 from sqlalchemy.orm import Session
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+
+from .model import Order, OrderItem, OrderStatus
+
+from .schema import (
+    DiscountType,
+    DiscountValidationResponse,
+    OrderCreate,
+    OrderItemCreate,
+    OrderStatusUpdate,
+    OrderitemUpdate,
+    RecipePriceResponse,
+)
 
 def lookup_discount(
         promo_code: str,
@@ -79,6 +86,7 @@ def lookup_best_discount(
                 "items": [
                     {
                         "recipe_id": item.recipes_id,
+                        "quantity": item.quantity,
                         "line_total": str(item.line_total),
                     }
                     for item in items
@@ -430,18 +438,32 @@ class OrderService():
             order:Order,
             discount:DiscountValidationResponse,
     ) -> None:
-        """Apply a validated discount rate and recalculate the order total."""
-        eligible_ids= set(discount.eligible_recipe_ids)
+        """Apply a validated percentage or per-unit discount to an order."""
+        eligible_ids = set(discount.eligible_recipe_ids)
+        eligible_items = [
+            item for item in order.items if item.recipes_id in eligible_ids
+        ]
         eligible_subtotal = sum(
-            (
-                item.line_total
-                for item in order.items
-                if item.recipes_id in eligible_ids
-            ),
-            start=Decimal("0.00")
+            (item.line_total for item in eligible_items),
+            start=Decimal("0.00"),
         )
-        order.discount_id= discount.id
-        order.discount_amount=(eligible_subtotal * discount.rate).quantize(
+
+        if discount.discount_type == DiscountType.PERCENTAGE:
+            savings = eligible_subtotal * discount.amount / Decimal("100")
+        else:
+            savings = sum(
+                (
+                    min(
+                        discount.amount * item.quantity,
+                        item.line_total,
+                    )
+                    for item in eligible_items
+                ),
+                start=Decimal("0.00"),
+            )
+
+        order.discount_id = discount.id
+        order.discount_amount = min(savings, eligible_subtotal).quantize(
             Decimal("0.01"),
             rounding=ROUND_HALF_UP,
         )

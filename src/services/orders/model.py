@@ -2,7 +2,7 @@
 
 from .base import Base
 
-import enum
+from enum import StrEnum
 from datetime import datetime
 from decimal import Decimal
 from typing import List, Optional
@@ -21,7 +21,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 #test
 #defines how data is stored in your MariaDB database (SQLAlchemy ORM tables)
 
-class OrderStatus(str, enum.Enum):
+class OrderStatus(StrEnum):
     """Lifecycle states supported for an order."""
     OPEN = "OPEN"
     IN_PROGRESS = "IN_PROGRESS"

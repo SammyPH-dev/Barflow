@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from unittest.mock import MagicMock
 
 from services.orders.schema import (
+    DiscountType,
     DiscountValidationResponse,
     OrderCreate,
     OrderItemCreate,
@@ -61,7 +62,8 @@ def test_lookup_best_discount_sends_order_line_prices(monkeypatch):
     response.status_code = 200
     response.json.return_value = {
         "id": 7,
-        "rate": "0.10",
+        "discount_type": "percentage",
+        "amount": "10",
         "eligible_recipe_ids": [1],
     }
     post = MagicMock(return_value=response)
@@ -84,7 +86,7 @@ def test_lookup_best_discount_sends_order_line_prices(monkeypatch):
     assert result.id == 7
     assert post.call_args.args[0] == "http://gateway:8000/api/v1/discounts/best"
     assert post.call_args.kwargs["json"] == {
-        "items": [{"recipe_id": 1, "line_total": "20.00"}],
+        "items": [{"recipe_id": 1, "quantity": 2, "line_total": "20.00"}],
     }
     assert post.call_args.kwargs["headers"] == {
         "Authorization": "Bearer test-token",
@@ -103,7 +105,8 @@ def test_create_order_looks_up_unique_recipe_prices_once(monkeypatch):
     best_discount = MagicMock(
         return_value=DiscountValidationResponse(
             id=9,
-            rate=Decimal("0.10"),
+            discount_type=DiscountType.PERCENTAGE,
+            amount=Decimal("10"),
             eligible_recipe_ids=[2],
         )
     )
@@ -140,7 +143,8 @@ def test_create_order_applies_promo_to_initial_items(monkeypatch):
     )
     discount = DiscountValidationResponse(
         id=7,
-        rate=Decimal("0.10"),
+        discount_type=DiscountType.PERCENTAGE,
+        amount=Decimal("10"),
         eligible_recipe_ids=[1],
     )
     monkeypatch.setattr(
@@ -206,7 +210,8 @@ def test_apply_discount_recalculates_order_total():
     db = MagicMock(spec=Session)
     discount = DiscountValidationResponse(
         id=7,
-        rate=Decimal("0.10"),
+        discount_type=DiscountType.PERCENTAGE,
+        amount=Decimal("10"),
         eligible_recipe_ids=[1],
     )
     order = Order(
@@ -233,6 +238,43 @@ def test_apply_discount_recalculates_order_total():
     assert order.total_amount == Decimal("108.08")
     db.commit.assert_not_called()
 
+
+def test_apply_fixed_discount_is_per_unit_and_capped_by_line_total():
+    db = MagicMock(spec=Session)
+    discount = DiscountValidationResponse(
+        id=8,
+        discount_type=DiscountType.FIXED_AMOUNT,
+        amount=Decimal("5.00"),
+        eligible_recipe_ids=[1, 2],
+    )
+    order = Order(
+        status=OrderStatus.OPEN,
+        subtotal=Decimal("16.00"),
+        discount_amount=Decimal("0.00"),
+        tax_gst=Decimal("0.00"),
+        tax_qst=Decimal("0.00"),
+        tip_amount=Decimal("0.00"),
+        total_amount=Decimal("16.00"),
+    )
+    order.items = [
+        OrderItem(
+            recipes_id=1,
+            quantity=2,
+            line_total=Decimal("10.00"),
+        ),
+        OrderItem(
+            recipes_id=2,
+            quantity=3,
+            line_total=Decimal("6.00"),
+        ),
+    ]
+
+    OrderService().apply_discount(db, order, discount)
+
+    assert order.discount_amount == Decimal("16.00")
+    assert order.total_amount == Decimal("0.00")
+
+
 def test_add_order_item_on_valid_recipe(monkeypatch):
     db = MagicMock(spec=Session)
     monkeypatch.setattr(
@@ -244,7 +286,8 @@ def test_add_order_item_on_valid_recipe(monkeypatch):
         MagicMock(
             return_value=DiscountValidationResponse(
                 id=7,
-                rate=Decimal("0.10"),
+                discount_type=DiscountType.PERCENTAGE,
+                amount=Decimal("10"),
                 eligible_recipe_ids=[1],
             )
         ),
@@ -330,7 +373,8 @@ def test_update_order_item_on_valid_item(monkeypatch):
         MagicMock(
             return_value=DiscountValidationResponse(
                 id=7,
-                rate=Decimal("0.10"),
+                discount_type=DiscountType.PERCENTAGE,
+                amount=Decimal("10"),
                 eligible_recipe_ids=[1],
             )
         ),

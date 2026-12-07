@@ -1,15 +1,19 @@
-"""Pydantic contracts for discount API requests and responses.
-
-Promo codes are trimmed and uppercased, rates must be greater than zero and
-at most one, and recipe ID lists must contain unique positive IDs.
-"""
+"""Pydantic contracts for discount API requests and responses."""
 
 from datetime import datetime
 from decimal import Decimal
 from typing import Annotated
 
-from pydantic import AfterValidator, ConfigDict, Field, StringConstraints
-from pydantic import BaseModel
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
+
+from .model import DiscountType
 
 
 # Author: Jason
@@ -43,12 +47,24 @@ class DiscountBase(BaseModel):
         min_length=1,
         max_length=50
     )
-    rate: Decimal = Field(
+    discount_type: DiscountType
+    amount: Decimal = Field(
         gt=Decimal("0"),
-        le=Decimal("1")
+        max_digits=10,
+        decimal_places=2,
     )
     is_active: bool = True
     expired_at: datetime
+
+    @model_validator(mode="after")
+    def validate_percentage_amount(self) -> "DiscountBase":
+        if (
+            self.discount_type == DiscountType.PERCENTAGE
+            and self.amount > Decimal("100")
+        ):
+            raise ValueError("Percentage discounts cannot exceed 100")
+        return self
+
 
 class DiscountCreate(DiscountBase):
     """Request body for creating an expiring discount for selected recipes."""
@@ -57,19 +73,34 @@ class DiscountCreate(DiscountBase):
 
 class DiscountUpdate(BaseModel):
     """Request body containing any discount fields to update."""
-    promo_code: PromoCode | None = Field(min_length=1, max_length=50, default = None)
-    rate: Decimal | None = Field(
+    promo_code: PromoCode | None = Field(min_length=1, max_length=50, default=None)
+    discount_type: DiscountType | None = None
+    amount: Decimal | None = Field(
         default=None,
         gt=Decimal("0"),
-        le=Decimal("1")
+        max_digits=10,
+        decimal_places=2,
     )
     is_active: bool | None = None
     expired_at: datetime | None = None
+
+    @model_validator(mode="after")
+    def validate_percentage_amount(self) -> "DiscountUpdate":
+        if (
+            self.discount_type == DiscountType.PERCENTAGE
+            and self.amount is not None
+            and self.amount > Decimal("100")
+        ):
+            raise ValueError("Percentage discounts cannot exceed 100")
+        return self
+
+
 class DiscountResponse(BaseModel):
     """Serialized discount returned by the API."""
     id: int
     promo_code: str
-    rate: Decimal
+    discount_type: DiscountType
+    amount: Decimal
     is_active: bool
     created_at: datetime
     expired_at: datetime
@@ -88,7 +119,8 @@ class DiscountValidateResponse(BaseModel):
     """Validated discount details and the eligible requested recipe IDs."""
 
     id: int
-    rate: Decimal
+    discount_type: DiscountType
+    amount: Decimal
     eligible_recipe_ids: list[int]
 
 
@@ -96,6 +128,7 @@ class DiscountBestItem(BaseModel):
     """Priced order line used to compare eligible discounts."""
 
     recipe_id: int = Field(gt=0)
+    quantity: int = Field(gt=0, le=50)
     line_total: Decimal = Field(ge=Decimal("0"))
 
 

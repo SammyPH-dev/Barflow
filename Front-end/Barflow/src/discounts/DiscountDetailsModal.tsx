@@ -18,6 +18,7 @@ export default function DiscountDetailsModal({
 	const selectedRecipes = recipes.filter((recipe) =>
 		discount.recipe_ids.includes(recipe.id),
 	);
+	const amount = Number(discount.amount);
 
 	return (
 		<div className="discount-modal-backdrop">
@@ -35,13 +36,23 @@ export default function DiscountDetailsModal({
 					Close
 				</button>
 				<h3 id="discount-modal-title">{discount.promo_code}</h3>
-				<p>{Number(discount.rate) * 100}% off</p>
+				<p>
+					{discount.discount_type === "percentage"
+						? `${amount}% off`
+						: `${formatMoney(Math.round(amount * 100))} off per item`}
+				</p>
 				<p>Expires: {new Date(discount.expired_at).toLocaleString()}</p>
 				<ul>
 					{selectedRecipes.map((recipe) => {
-						const savings = Math.round(
-							recipe.priceCents * Number(discount.rate),
-						);
+						const savings =
+							discount.discount_type === "percentage"
+								? Math.round(
+										(recipe.priceCents * Math.round(amount * 100)) / 10_000,
+									)
+								: Math.min(
+										recipe.priceCents,
+										Math.round(amount * 100),
+									);
 						return (
 							<li key={recipe.id}>
 								{recipe.name}: {formatMoney(recipe.priceCents)} →{" "}
