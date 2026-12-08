@@ -51,6 +51,9 @@ export default function RecommendationsPage({ activePage, onNavigate, accessToke
   // Store all recipes
   const [recipes, setRecipes] = useState<AllDrink[] | null>(null);
 
+  // Increasing this number tells React to fetch fresh drink data.
+  const [refreshVersion, setRefreshVersion] = useState(0);
+
   useEffect(() => {
     // Ignore results if this component is removed before the request finishes.
     let ignore = false;
@@ -62,6 +65,7 @@ export default function RecommendationsPage({ activePage, onNavigate, accessToke
 
         if (!ignore) {
           setRecommendations(data);
+          setRecommendationsError(null);
         }
       } catch {
         if (!ignore) {
@@ -74,6 +78,9 @@ export default function RecommendationsPage({ activePage, onNavigate, accessToke
     async function fetchAllRecipes(){
       try{
         const data = await getAllRecipes(accessToken);
+        if (!ignore) {
+          setRecipes(data);
+        }
         console.log("fetchAllRecipes result:", data);
         setRecipes(data)
       }catch{
@@ -87,7 +94,7 @@ export default function RecommendationsPage({ activePage, onNavigate, accessToke
     return () => {
       ignore = true;
     };
-  }, [accessToken]);
+  }, [accessToken, refreshVersion]);
 
   async function handleSelectOrder(
     order: OrderSummary,
@@ -329,6 +336,10 @@ export default function RecommendationsPage({ activePage, onNavigate, accessToke
       setCartError(null);
       setCheckoutMessage(null);
       const completedOrder = await completeOrder(accessToken, orderId);
+
+      // The order was saved successfully; refresh recommendations and availability.
+      setRefreshVersion((currentVersion) => currentVersion + 1);
+      
       await reloadOrders();
 
       if (selectedOrder?.id === orderId) {
