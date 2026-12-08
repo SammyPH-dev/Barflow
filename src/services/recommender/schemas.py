@@ -1,7 +1,9 @@
 from datetime import date
 from decimal import Decimal
+from typing import List, Optional, Literal
+from enum import StrEnum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 
 
 class StatusResponse(BaseModel):
@@ -75,3 +77,51 @@ class RecipeSalesCount(BaseModel):
 
     recipe_id: int
     quantity_ordered: int = Field(ge=0)
+
+"""
+    The following classes below are
+    straight copy paste from Jason's schemas.
+    In order to validate the ouput of the order's endpoints from the recommendation side via pydantic.
+"""
+
+class OrderItemBase(BaseModel):
+    """Shared fields and validation for an order line item."""
+
+    recipes_id: int = Field(..., gt=0, description="ID of the cocktail/drink recipe")
+    quantity: int = Field(default=1, ge=1, le=50, description="Number of units ordered")
+    special_instructions: Optional[str] = Field(default=None, max_length=255, examples=["No ice", "Extra lime"])
+
+class OrderItemResponse(OrderItemBase):
+    """Serialized order item, including its stored prices and identifiers."""
+    id:int
+    order_id: int
+    unit_price: Decimal
+    line_total: Decimal
+    model_config = ConfigDict(from_attributes=True)
+
+class OrderResponse(BaseModel):
+    """Orders returned together."""
+    id: int
+    table_number: Optional[str]
+    bartender_id: Optional[int]
+    discount_id: Optional[int]
+    status: OrderStatus
+
+    subtotal: Decimal
+    discount_amount: Decimal
+    tax_gst: Decimal
+    tax_qst: Decimal
+    tip_amount: Decimal
+    total_amount: Decimal
+
+    notes: Optional[str]
+    created_at: datetime
+    updated_at: datetime
+    items: List[OrderItemResponse] = Field(default_factory=list)
+    model_config = ConfigDict(from_attributes=True)
+
+class OrderResponse(BaseModel):
+    """Order fields needed to calculate popularity."""
+
+    status: Literal["OPEN", "IN_PROGRESS", "COMPLETED", "CANCELLED"]
+    items: list[OrderItemResponse]
