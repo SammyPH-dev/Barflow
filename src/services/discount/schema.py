@@ -58,6 +58,7 @@ class DiscountBase(BaseModel):
 
     @model_validator(mode="after")
     def validate_percentage_amount(self) -> "DiscountBase":
+        """Reject percentage discounts greater than 100."""
         if (
             self.discount_type == DiscountType.PERCENTAGE
             and self.amount > Decimal("100")
@@ -86,6 +87,7 @@ class DiscountUpdate(BaseModel):
 
     @model_validator(mode="after")
     def validate_percentage_amount(self) -> "DiscountUpdate":
+        """Reject explicitly supplied percentage discounts greater than 100."""
         if (
             self.discount_type == DiscountType.PERCENTAGE
             and self.amount is not None

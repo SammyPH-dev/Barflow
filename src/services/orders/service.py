@@ -1,187 +1,30 @@
 """Business logic for order, order-item, pricing, and total calculations."""
 
-import os
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import Decimal
 from typing import Optional
 
-import httpx
 from fastapi import Header, HTTPException, status
-from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .discount_client import lookup_best_discount, lookup_discount
 from .model import Order, OrderItem, OrderStatus
+from .pricing import apply_discount, recalculate_totals
+from .recipe_client import lookup_recipe_price, lookup_recipe_prices
 
 from .schema import (
-    DiscountType,
-    DiscountValidationResponse,
     OrderCreate,
     OrderItemCreate,
     OrderStatusUpdate,
     OrderitemUpdate,
-    RecipePriceResponse,
 )
 
-def lookup_discount(
-        promo_code: str,
-        recipe_ids: list[int],
-        authorization: str,
-    ) -> DiscountValidationResponse:
-    gateway_url = os.getenv("GATEWAY_URL")
 
-    if not gateway_url:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Discount service unavailable",
-        )
-
-    try:
-        response = httpx.post(
-            f"{gateway_url}/api/v1/discounts/validate",
-            json={"promo_code": promo_code, "recipe_ids": recipe_ids},
-            headers={"Authorization":authorization},
-            timeout=10,
-        )
-    except httpx.RequestError as error:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Discount service unavailable"
-        )
-
-    if response.status_code == 400:
-        raise HTTPException(400, detail=response.json().get("detail", "Invalid promo code"))
-    if response.status_code in (401, 403):
-        raise HTTPException(response.status_code, detail="Discount access denied")
-    if response.status_code >= 400:
-        raise HTTPException(502, detail="Unable to validate promo code")
-
-    try:
-        return DiscountValidationResponse.model_validate(response.json())
-    except ValueError as error:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Discount service returned an invalid response"
-        ) from error
-
-
-def lookup_best_discount(
-        items: list[OrderItem],
-        authorization: str,
-) -> Optional[DiscountValidationResponse]:
-    """Ask the discount service for the best eligible discount for these lines."""
-    if not items:
-        return None
-
-    gateway_url = os.getenv("GATEWAY_URL")
-    if not gateway_url:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Discount service unavailable",
-        )
-
-    try:
-        response = httpx.post(
-            f"{gateway_url}/api/v1/discounts/best",
-            json={
-                "items": [
-                    {
-                        "recipe_id": item.recipes_id,
-                        "quantity": item.quantity,
-                        "line_total": str(item.line_total),
-                    }
-                    for item in items
-                ],
-            },
-            headers={"Authorization": authorization},
-            timeout=10,
-        )
-    except httpx.RequestError as error:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Discount service unavailable",
-        ) from error
-
-    if response.status_code in (401, 403):
-        raise HTTPException(response.status_code, detail="Discount access denied")
-    if response.status_code >= 400:
-        raise HTTPException(status_code=502, detail="Unable to find an applicable discount")
-
-    try:
-        payload = response.json()
-        return (
-            None
-            if payload is None
-            else DiscountValidationResponse.model_validate(payload)
-        )
-    except ValueError as error:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Discount service returned an invalid response",
-        ) from error
-
-
-def lookup_recipe_prices(
-    recipe_ids: list[int],
-    authorization: str,
-) -> dict[int, Decimal]:
-    """Fetch prices for multiple recipes in one request through the gateway."""
-    recipe_ids = list(dict.fromkeys(recipe_ids))
-    if not recipe_ids:
-        return {}
-
-    gateway_url = os.getenv("GATEWAY_URL")
-    if not gateway_url:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Recipe service unavailable",
-        )
-
-    try:
-        response = httpx.get(
-            f"{gateway_url}/api/v1/recipes",
-            params=[("recipe_ids", recipe_id) for recipe_id in recipe_ids],
-            headers={"Authorization": authorization},
-            timeout=10,
-        )
-    except httpx.RequestError as error:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Recipe service unavailable",
-        ) from error
-
-    if response.status_code in (401, 403):
-        raise HTTPException(response.status_code, detail="Recipe access denied")
-    if response.status_code >= 400:
-        raise HTTPException(status_code=502, detail="Unable to fetch recipe")
-
-    try:
-        recipes = response.json()
-        if not isinstance(recipes, list):
-            raise ValueError("Expected a recipe list")
-
-        parsed_recipes = [
-            RecipePriceResponse.model_validate(recipe)
-            for recipe in recipes
-        ]
-        return {
-            recipe.recipe_id: recipe.base_price
-            for recipe in parsed_recipes
-        }
-    except (ValueError, TypeError, ValidationError, InvalidOperation) as error:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Recipe service returned an invalid response",
-        ) from error
-
-
-def lookup_recipe_price(recipe_id: int, authorization: str) -> Optional[Decimal]:
-    """Fetch one recipe price using the bulk recipe endpoint."""
-    return lookup_recipe_prices([recipe_id], authorization).get(recipe_id)
-    
 class OrderService():
     """Perform order and order-item operations using a SQLAlchemy session."""
 
     def __init__(self) -> None:
+        """Initialize a stateless order service."""
         pass
 
     # crud operations
@@ -265,11 +108,11 @@ class OrderService():
                 )
             )
 
-        self.recalculate_totals(db, order)
+        recalculate_totals(order)
         if discount is not None:
-            self.apply_discount(db, order, discount)
+            apply_discount(order, discount)
         elif order.items:
-            self.apply_best_discount(db, order, authorization)
+            self.apply_best_discount(order, authorization)
         db.commit()
         db.refresh(order)
 
@@ -302,7 +145,7 @@ class OrderService():
 
                 if data.tip_amount is not None:
                     order.tip_amount = data.tip_amount
-                self.recalculate_totals(db, order)
+                recalculate_totals(order)
 
                 db.add(order)
                 db.commit()
@@ -360,7 +203,7 @@ class OrderService():
         if order.status == OrderStatus.OPEN:
             order.status = OrderStatus.IN_PROGRESS
         db.flush()
-        self.apply_best_discount(db, order, authorization)
+        self.apply_best_discount(order, authorization)
         db.commit()
 
         for item in created_items:
@@ -395,7 +238,7 @@ class OrderService():
             item.order.status = OrderStatus.IN_PROGRESS
 
         db.flush()
-        self.apply_best_discount(db, item.order, authorization)
+        self.apply_best_discount(item.order, authorization)
         db.commit()
         db.refresh(item)
         return item
@@ -410,7 +253,7 @@ class OrderService():
         order=order_item.order
         order.items.remove(order_item)
         db.flush()
-        self.apply_best_discount(db, order, authorization)
+        self.apply_best_discount(order, authorization)
         db.commit()
         return True
 
@@ -418,7 +261,6 @@ class OrderService():
     # item operations
     def apply_best_discount(
             self,
-            db: Session,
             order: Order,
             authorization: str,
     ) -> None:
@@ -427,70 +269,10 @@ class OrderService():
         if discount is None:
             order.discount_id = None
             order.discount_amount = Decimal("0.00")
-            self.recalculate_totals(db, order)
+            recalculate_totals(order)
             return
 
-        self.apply_discount(db, order, discount)
-
-    def apply_discount(
-            self,
-            db:Session,
-            order:Order,
-            discount:DiscountValidationResponse,
-    ) -> None:
-        """Apply a validated percentage or per-unit discount to an order."""
-        eligible_ids = set(discount.eligible_recipe_ids)
-        eligible_items = [
-            item for item in order.items if item.recipes_id in eligible_ids
-        ]
-        eligible_subtotal = sum(
-            (item.line_total for item in eligible_items),
-            start=Decimal("0.00"),
-        )
-
-        if discount.discount_type == DiscountType.PERCENTAGE:
-            savings = eligible_subtotal * discount.amount / Decimal("100")
-        else:
-            savings = sum(
-                (
-                    min(
-                        discount.amount * item.quantity,
-                        item.line_total,
-                    )
-                    for item in eligible_items
-                ),
-                start=Decimal("0.00"),
-            )
-
-        order.discount_id = discount.id
-        order.discount_amount = min(savings, eligible_subtotal).quantize(
-            Decimal("0.01"),
-            rounding=ROUND_HALF_UP,
-        )
-        self.recalculate_totals(db, order)
-
-    def recalculate_totals(self, db:Session, order:Order):
-        """Recompute discounted subtotal, Quebec taxes, and order total."""
-        order.subtotal = sum(
-            (item.line_total for item in order.items),
-            start=Decimal("0.00"),
-        )
-
-        taxable_subtotal = order.subtotal - order.discount_amount
-        order.tax_gst = (taxable_subtotal * Decimal("0.05")).quantize(
-            Decimal("0.01"),
-            rounding=ROUND_HALF_UP,
-        )
-        order.tax_qst = (taxable_subtotal * Decimal("0.09975")).quantize(
-            Decimal("0.01"),
-            rounding=ROUND_HALF_UP,
-        )
-        order.total_amount=(
-            taxable_subtotal
-            + order.tax_gst
-            + order.tax_qst
-            + order.tip_amount
-        )
+        apply_discount(order, discount)
 
 
 

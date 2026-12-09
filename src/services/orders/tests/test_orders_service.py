@@ -2,7 +2,10 @@ from decimal import Decimal
 
 import pytest
 from fastapi import HTTPException
+from services.orders.discount_client import lookup_best_discount
 from services.orders.model import Order, OrderItem, OrderStatus
+from services.orders.pricing import apply_discount
+from services.orders.recipe_client import lookup_recipe_prices
 from sqlalchemy.orm import Session
 from unittest.mock import MagicMock
 
@@ -14,11 +17,7 @@ from services.orders.schema import (
     OrderStatusUpdate,
     OrderitemUpdate,
 )
-from services.orders.service import (
-    OrderService,
-    lookup_best_discount,
-    lookup_recipe_prices,
-)
+from services.orders.service import OrderService
 
 
 @pytest.fixture(autouse=True)
@@ -38,7 +37,7 @@ def test_lookup_recipe_prices_uses_one_bulk_request(monkeypatch):
         {"recipe_id": 2, "base_price": "12.50"},
     ]
     get = MagicMock(return_value=response)
-    monkeypatch.setattr("services.orders.service.httpx.get", get)
+    monkeypatch.setattr("services.orders.recipe_client.httpx.get", get)
 
     prices = lookup_recipe_prices([1, 2, 1], "Bearer test-token")
 
@@ -67,7 +66,7 @@ def test_lookup_best_discount_sends_order_line_prices(monkeypatch):
         "eligible_recipe_ids": [1],
     }
     post = MagicMock(return_value=response)
-    monkeypatch.setattr("services.orders.service.httpx.post", post)
+    monkeypatch.setattr("services.orders.discount_client.httpx.post", post)
 
     result = lookup_best_discount(
         [
@@ -207,7 +206,6 @@ def test_create_order_rejects_unknown_promo_before_writing(monkeypatch):
     db.commit.assert_not_called()
 
 def test_apply_discount_recalculates_order_total():
-    db = MagicMock(spec=Session)
     discount = DiscountValidationResponse(
         id=7,
         discount_type=DiscountType.PERCENTAGE,
@@ -228,7 +226,7 @@ def test_apply_discount_recalculates_order_total():
         OrderItem(recipes_id=2, line_total=Decimal("40.00")),
     ]
 
-    applied = OrderService().apply_discount(db, order, discount)
+    applied = apply_discount(order, discount)
 
     assert applied is None
     assert order.discount_id == 7
@@ -236,11 +234,9 @@ def test_apply_discount_recalculates_order_total():
     assert order.tax_gst == Decimal("4.70")
     assert order.tax_qst == Decimal("9.38")
     assert order.total_amount == Decimal("108.08")
-    db.commit.assert_not_called()
 
 
 def test_apply_fixed_discount_is_per_unit_and_capped_by_line_total():
-    db = MagicMock(spec=Session)
     discount = DiscountValidationResponse(
         id=8,
         discount_type=DiscountType.FIXED_AMOUNT,
@@ -269,7 +265,7 @@ def test_apply_fixed_discount_is_per_unit_and_capped_by_line_total():
         ),
     ]
 
-    OrderService().apply_discount(db, order, discount)
+    apply_discount(order, discount)
 
     assert order.discount_amount == Decimal("16.00")
     assert order.total_amount == Decimal("0.00")

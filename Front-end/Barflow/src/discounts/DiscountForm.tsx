@@ -4,7 +4,17 @@ import { useState, type SubmitEvent } from "react";
 import { formatMoney } from "../inventory/utils/format";
 import type { Recipe } from "../inventory/types";
 import { createDiscount } from "./discountsApi";
-import type { DiscountType } from "./types";
+import type { DiscountResponse, DiscountType } from "./types";
+
+// datetime-local inputs need "YYYY-MM-DDTHH:mm" in local time
+function toDateTimeLocal(value: string): string {
+	const date = new Date(value);
+	if (Number.isNaN(date.getTime())) {
+		return "";
+	}
+	const pad = (part: number) => String(part).padStart(2, "0");
+	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
 function parsePositiveAmount(value: string): number | null {
 	const trimmedValue = value.trim();
@@ -21,6 +31,10 @@ type DiscountFormProps = {
 	recipes: Recipe[] | null;
 	recipeLoadError: string | null;
 	initialRecipeId?: number | null;
+	// Existing discount chosen in the lists: its info fills the form and the preview.
+	// The parent remounts the form (key) each time this changes.
+	viewedDiscount?: DiscountResponse | null;
+	onClearView?: () => void;
 	onCreated: () => void;
 };
 
@@ -29,14 +43,24 @@ export default function DiscountForm({
 	recipes,
 	recipeLoadError,
 	initialRecipeId,
+	viewedDiscount = null,
+	onClearView,
 	onCreated,
 }: DiscountFormProps) {
-	const [promoCode, setPromoCode] = useState("");
-	const [discountType, setDiscountType] = useState<DiscountType>("percentage");
-	const [amount, setAmount] = useState("");
-	const [expiredAt, setExpiredAt] = useState("");
-	const [isActive, setIsActive] = useState(true);
-	const [selectedRecipeId, setSelectedRecipeId] = useState<number | null>(initialRecipeId ?? null);
+	const [promoCode, setPromoCode] = useState(viewedDiscount?.promo_code ?? "");
+	const [discountType, setDiscountType] = useState<DiscountType>(
+		viewedDiscount?.discount_type ?? "percentage",
+	);
+	const [amount, setAmount] = useState(
+		viewedDiscount ? String(Number(viewedDiscount.amount)) : "",
+	);
+	const [expiredAt, setExpiredAt] = useState(
+		viewedDiscount ? toDateTimeLocal(viewedDiscount.expired_at) : "",
+	);
+	const [isActive, setIsActive] = useState(viewedDiscount?.is_active ?? true);
+	const [selectedRecipeId, setSelectedRecipeId] = useState<number | null>(
+		viewedDiscount?.recipe_ids[0] ?? initialRecipeId ?? null,
+	);
 	const [formError, setFormError] = useState<string | null>(null);
 	const [successMessage, setSuccessMessage] = useState<string | null>(null);
 	const [isSaving, setIsSaving] = useState(false);
@@ -46,18 +70,23 @@ export default function DiscountForm({
 	const isAmountValid =
 		parsedAmount !== null &&
 		(discountType === "fixed_amount" || parsedAmount <= 100);
-	const previewSavingsCents =
-		selectedRecipe && isAmountValid && parsedAmount !== null
-			? discountType === "percentage"
-				? Math.round(
-						(selectedRecipe.priceCents * Math.round(parsedAmount * 100)) /
-							10_000,
-					)
-				: Math.min(
-						selectedRecipe.priceCents,
-						Math.round(parsedAmount * 100),
-					)
-			: null;
+	const savingsFor = (priceCents: number): number | null => {
+		if (!isAmountValid || parsedAmount === null) {
+			return null;
+		}
+		return discountType === "percentage"
+			? Math.round((priceCents * Math.round(parsedAmount * 100)) / 10_000)
+			: Math.min(priceCents, Math.round(parsedAmount * 100));
+	};
+	const previewRecipes = viewedDiscount
+		? (recipes ?? []).filter((recipe) => viewedDiscount.recipe_ids.includes(recipe.id))
+		: selectedRecipe
+			? [selectedRecipe]
+			: [];
+	const previewItems = previewRecipes.flatMap((recipe) => {
+		const savingsCents = savingsFor(recipe.priceCents);
+		return savingsCents === null ? [] : [{ recipe, savingsCents }];
+	});
 
 	async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
@@ -117,6 +146,14 @@ export default function DiscountForm({
 						Set the discount and see the updated item price instantly.
 					</p>
 				</div>
+				{viewedDiscount && (
+					<p className="discount-form__message" role="status">
+						Viewing discount {viewedDiscount.promo_code}.{" "}
+						<button type="button" onClick={onClearView}>
+							New discount
+						</button>
+					</p>
+				)}
 				<form className="discount-form" onSubmit={handleSubmit}>
 					<label className="discount-form__field discount-form__field--promo">
 						Promo code
@@ -247,7 +284,7 @@ export default function DiscountForm({
 					<button
 						className="discount-form__submit"
 						type="submit"
-						disabled={isSaving || recipes === null || recipes.length === 0}
+						disabled={isSaving || viewedDiscount !== null || recipes === null || recipes.length === 0}
 						aria-busy={isSaving}
 					>
 						{isSaving ? "Saving…" : "Create discount"}
@@ -257,41 +294,42 @@ export default function DiscountForm({
 			<section className="discount-form__preview" aria-labelledby="discount-preview-title" aria-live="polite">
 				<header className="discount-form__preview-header">
 					<h3 id="discount-preview-title">Price preview</h3>
-					{selectedRecipe && previewSavingsCents !== null && (
+					{previewItems.length > 0 && (
 						<span className="discount-form__preview-badge">Discount preview</span>
 					)}
 				</header>
-				{selectedRecipe && previewSavingsCents !== null ? (
-					<>
-						{selectedRecipe.imageUrl && (
-							<img
-								className="discount-form__preview-image"
-								src={selectedRecipe.imageUrl}
-								alt=""
-							/>
-						)}
-						<div className="discount-form__preview-content">
-							<h4 className="discount-form__preview-product">{selectedRecipe.name}</h4>
-							{selectedRecipe.description && (
-								<p className="discount-form__preview-description">{selectedRecipe.description}</p>
+				{previewItems.length > 0 ? (
+					previewItems.map(({ recipe, savingsCents }) => (
+						<div key={recipe.id} className="discount-form__preview-item">
+							{recipe.imageUrl && (
+								<img
+									className="discount-form__preview-image"
+									src={recipe.imageUrl}
+									alt=""
+								/>
 							)}
-							<dl className="discount-form__preview-prices">
-								<div className="discount-form__preview-row">
-									<dt>Regular price</dt>
-									<dd>{formatMoney(selectedRecipe.priceCents)}</dd>
-								</div>
-								<div className="discount-form__preview-row discount-form__preview-row--savings">
-									<dt>Discount</dt>
-									<dd>{formatMoney(-previewSavingsCents)}</dd>
-								</div>
-								<div className="discount-form__preview-row discount-form__preview-row--total">
-									<dt>New price</dt>
-									<dd>{formatMoney(selectedRecipe.priceCents - previewSavingsCents)}</dd>
-								</div>
-							</dl>
-							<p className="discount-form__preview-note">Price per item, before tax.</p>
+							<div className="discount-form__preview-content">
+								<h4 className="discount-form__preview-product">{recipe.name}</h4>
+								{recipe.description && (
+									<p className="discount-form__preview-description">{recipe.description}</p>
+								)}
+								<dl className="discount-form__preview-prices">
+									<div className="discount-form__preview-row">
+										<dt>Regular price</dt>
+										<dd>{formatMoney(recipe.priceCents)}</dd>
+									</div>
+									<div className="discount-form__preview-row discount-form__preview-row--savings">
+										<dt>Discount</dt>
+										<dd>{formatMoney(-savingsCents)}</dd>
+									</div>
+									<div className="discount-form__preview-row discount-form__preview-row--total">
+										<dt>New price</dt>
+										<dd>{formatMoney(recipe.priceCents - savingsCents)}</dd>
+									</div>
+								</dl>
+							</div>
 						</div>
-					</>
+					))
 				) : (
 					<p className="discount-form__preview-empty">
 						Choose a menu item and enter a discount to preview its new price.
