@@ -25,10 +25,10 @@ from services.inventory.models import (
     SupplierOrderStatus,
 )
 from services.inventory.schemas.supplier_order import SupplierOrderDbSchema, SupplierOrderLineDbSchema
-from services.inventory.services import stock_service, supplier_order_service
+from services.inventory.services import supplier_order_service
 from services.inventory.services.errors import NotFoundError
 
-from .test_service import TODAY, InventoryTestCase
+from .test_service import TODAY, InventoryTestCase, level_of
 
 
 class RestockTests(InventoryTestCase):
@@ -55,7 +55,7 @@ class RestockTests(InventoryTestCase):
         return supplier_order_service.create_order(self.s, data, manager_id=1, today=TODAY)
 
     def usable(self, ingredient):
-        return stock_service.get_stock_level(self.s, ingredient._id, TODAY)['usable_quantity']
+        return level_of(self.s, ingredient._id, TODAY)['usable_quantity']
 
     def test_quantity_is_packages_times_package_size(self):
         # 2 bottles of 750 ml, 3 boxes of 30 limes
@@ -162,25 +162,16 @@ class RestockTests(InventoryTestCase):
 
         # the order read back from the database keeps the same order
         self.s.expire_all()
-        reloaded = supplier_order_service.get_order(self.s, order._id)
+        reloaded = self.s.get(SupplierOrder, order._id)
         self.assertEqual([line._ingredient_id for line in reloaded._lines],
                          [apple._id, self.lime._id, self.vodka._id])
 
     def test_lot_is_expired_once_its_shelf_life_is_over(self):
         self.order((self.lime._id, 1))
         last_day = TODAY + timedelta(days=14)
-        self.assertEqual(stock_service.get_stock_level(self.s, self.lime._id, last_day)['usable_quantity'], D('30'))
+        self.assertEqual(level_of(self.s, self.lime._id, last_day)['usable_quantity'], D('30'))
         after = last_day + timedelta(days=1)
-        self.assertEqual(stock_service.get_stock_level(self.s, self.lime._id, after)['usable_quantity'], 0)
-
-    def test_get_order_and_list_newest_first(self):
-        first = self.order((self.vodka._id, 1))
-        second = self.order((self.lime._id, 1))
-        self.assertEqual(supplier_order_service.get_order(self.s, first._id)._id, first._id)
-        self.assertEqual([o._id for o in supplier_order_service.get_all_orders(self.s)],
-                         [second._id, first._id])
-        with self.assertRaises(NotFoundError):
-            supplier_order_service.get_order(self.s, 999)
+        self.assertEqual(level_of(self.s, self.lime._id, after)['usable_quantity'], 0)
 
 
 class DefaultIngredientsTests(InventoryTestCase):
@@ -199,7 +190,7 @@ class DefaultIngredientsTests(InventoryTestCase):
     def test_default_ingredients_have_a_shelf_life_where_it_makes_sense(self):
         self.s.query(Ingredient).delete()
         default_ingredients_if_db_empty(self.s)
-        milk = self.s.scalars(select(Ingredient).where(Ingredient._name == 'Lait')).one()
+        milk = self.s.scalars(select(Ingredient).where(Ingredient._name == 'Milk')).one()
         self.assertEqual(milk._shelf_life_days, 7)
         rum = self.s.scalars(select(Ingredient).where(Ingredient._name == 'Rhum')).one()
         self.assertIsNone(rum._shelf_life_days)

@@ -1,7 +1,7 @@
 """
 Stock Routes Module
 
-This module implements the REST endpoints that read the stock levels and the reorder alerts.
+This module implements the REST endpoints that read the stock levels and change them for the client orders.
 Its endpoints are the ones the order service calls when an item is added (+) or removed (-) on a client order.
 
 Author: Zacchary Bedard-Chenier
@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from ..database_connection import get_session
-from ..permissions import manager_required, user_required
+from ..permissions import user_required
 from ..schemas.stock_update import DeductionDbSchema, ReturnDbSchema
 from ..services import client_order_service, stock_service
 from .router_utils import alert_json, date_json, error_response, quantity_json
@@ -50,44 +50,6 @@ def get_all_stock(session: Session = Depends(get_session),
     levels = stock_service.get_all_stock_levels(session)
 
     return JSONResponse({'stock': [stock_level_json(level) for level in levels]}, status_code=200)
-
-
-# get_stock(ingredient_id)
-@router.get('/stock/{ingredient_id}')
-def get_stock(ingredient_id: int,
-            session: Session = Depends(get_session),
-            user: dict = Depends(user_required)):
-    """Retrieve the usable stock of one ingredient.
-
-    Args:
-        ingredient_id (int): The id of the ingredient.
-
-    Returns:
-        A JSON object containing the stock level and HTTP 200 (OK).
-        On error: HTTP 404 (Not Found) if the ingredient does not exist.
-    """
-    try:
-        level = stock_service.get_stock_level(session, ingredient_id)
-        return JSONResponse(stock_level_json(level), status_code=200)
-    except Exception as e:
-        return error_response(session, e, f'reading the stock of the ingredient with id "{ingredient_id}"')
-
-
-# get_all_alerts()
-@router.get('/alerts')
-def get_all_alerts(session: Session = Depends(get_session),
-                manager: dict = Depends(manager_required)):
-    """Retrieve every ingredient whose usable stock is below its reorder threshold.
-
-    Manager only.
-
-    Returns:
-        A JSON object containing a list of alerts and HTTP 200 (OK).
-        On error: HTTP 401 (Unauthorized) or HTTP 403 (Forbidden) if the user is not a Manager.
-    """
-    alerts = stock_service.get_all_alerts(session)
-
-    return JSONResponse({'alerts': [alert_json(alert) for alert in alerts]}, status_code=200)
 
 
 # the next 2 functions are called by the order service when + or - is pressed on the POS,
