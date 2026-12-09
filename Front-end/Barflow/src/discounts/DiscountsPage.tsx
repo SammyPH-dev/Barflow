@@ -3,7 +3,6 @@
 import "./DiscountsPage.css";
 import DeleteDiscountModal from "./DeleteDiscountModal";
 import DiscountCard from "./DiscountCard";
-import DiscountDetailsModal from "./DiscountDetailsModal";
 import DiscountForm from "./DiscountForm";
 import Sidebar from "../navigation/Sidebar";
 import { useState } from "react";
@@ -67,6 +66,9 @@ export default function DiscountsPage({
                     aria-label="Create a discount"
                 >
                     <DiscountForm
+                        key={selectedDiscount?.id ?? "new"}
+                        viewedDiscount={selectedDiscount}
+                        onClearView={() => setSelectedDiscount(null)}
                         accessToken={accessToken}
                         recipes={recipes}
                         recipeLoadError={recipeLoadError}
@@ -215,13 +217,6 @@ export default function DiscountsPage({
                     </section>
                 </div>
 
-                {selectedDiscount && (
-                    <DiscountDetailsModal
-                        discount={selectedDiscount}
-                        recipes={recipes ?? []}
-                        onClose={() => setSelectedDiscount(null)}
-                    />
-                )}
                 {discountToDelete && (
                     <DeleteDiscountModal
                         discount={discountToDelete}

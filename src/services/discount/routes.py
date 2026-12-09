@@ -80,6 +80,7 @@ async def validate_discount(
     data: DiscountValidateRequest,
     db:Session = Depends(get_db),
     ) -> DiscountValidateResponse:
+    """Validate a promo code against the requested recipes."""
     discount=discount_service.validate_discount(db, data)
 
     if discount is None:

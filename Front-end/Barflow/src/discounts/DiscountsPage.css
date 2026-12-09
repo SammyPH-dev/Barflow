@@ -235,6 +235,10 @@
     object-fit: cover;
 }
 
+.discount-form__preview-item + .discount-form__preview-item {
+    border-top: 1px solid var(--discount-border);
+}
+
 .discount-form__preview-content {
     padding: 18px;
 }

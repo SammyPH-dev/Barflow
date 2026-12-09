@@ -22,6 +22,8 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from .base import Base
 
 class DiscountType(StrEnum):
+    """Supported discount calculation types."""
+
     PERCENTAGE = "percentage"
     FIXED_AMOUNT = "fixed_amount"
 
