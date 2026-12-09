@@ -4,6 +4,7 @@
     border: 1px solid #343a42;
     border-radius: 16px;
     padding: 20px;
+    overflow: hidden;
 }
 
 /* The drink's name. */
@@ -34,12 +35,17 @@
 }
 
 /* Give every drink picture the same size within its card. */
+.drink-card .drink-card-description {
+    font-size: 18px;
+    line-height: 1.35;
+}
+
 .drink-card-image {
-    width: 100%;
-    height: 180px;
+    display: block;
+    width: calc(100% + 40px);
+    height: 156px;
     object-fit: cover;
-    border-radius: 10px;
-    margin-bottom: 16px;
+    margin: -20px -20px 20px;
 }
 
 /* Arrange the buttons side by side with space between them. */
