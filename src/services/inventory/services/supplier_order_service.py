@@ -21,44 +21,15 @@ Version: 1.0
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
-from sqlalchemy import select
-from sqlalchemy.orm import selectinload
-
 from ..models import (
     LigneSupplierOrder, LotStock, MovementType, SupplierOrder, SupplierOrderStatus,
 )
 from . import ingredient_service, movement_service
-from .errors import NotFoundError
 
 # Money is rounded to the cent
 CENT = Decimal('0.01')
 # The price of 1 ml / g / unit keeps 6 decimals (ex: 0.037333 $/ml)
 UNIT_PRICE_PLACES = Decimal('0.000001')
-
-
-def get_order(session, order_id):
-    """Returns one supplier order with its lines (NotFoundError if it does not exist)."""
-    query = (
-        select(SupplierOrder)
-        .where(SupplierOrder._id == order_id)
-        .options(selectinload(SupplierOrder._lines))
-    )
-
-    order = session.scalars(query).first()
-    if order is None:
-        raise NotFoundError(f'Supplier order with id "{order_id}" not found.')
-
-    return order
-
-
-def get_all_orders(session):
-    """Return every supplier order with its lines, newest first."""
-    query = (
-        select(SupplierOrder)
-        .options(selectinload(SupplierOrder._lines))
-        .order_by(SupplierOrder._id.desc())
-    )
-    return list(session.scalars(query))
 
 
 def create_order(session, data, manager_id, today=None):

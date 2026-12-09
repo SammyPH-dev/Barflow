@@ -2,26 +2,12 @@
 Inventory Validation Rules Module
 
 This module contains the custom validation rules used by the inventory schemas:
-non-blank text, non-zero quantities and unique ingredients in a deduction.
+unique ingredients in a deduction or a return.
 
 Author: Zacchary Bedard-Chenier
 Date: 20/11/2026
 Version: 1.0
 """
-
-
-def validate_not_blank(value):
-    # Validates that a text is not only spaces
-    if value is not None and not value.strip():
-        raise ValueError("This field cannot be empty or blank.")
-    return value
-
-
-def validate_not_zero(value):
-    # Validates that a manual adjustment really changes the stock
-    if value == 0:
-        raise ValueError("The quantity change cannot be zero.")
-    return value
 
 
 def validate_unique_ingredients(items):

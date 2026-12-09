@@ -4,7 +4,7 @@ import inventaireIcon from "../assets/inventaire.svg";
 import rabaisIcon from "../assets/rabais.svg";
 import { canAccessPage } from "../services/permissions";
 
-export type SidebarPage = "Sales" | "Bills" | "Inventory" | "Discounts" | "Activity";
+export type SidebarPage = "Sales" | "Inventory" | "Discounts";
 
 // Props every page passes down to the sidebar.
 export type SidebarProps = {

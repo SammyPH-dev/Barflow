@@ -2,8 +2,7 @@
 Stock Update Schema Module
 
 This module defines the Pydantic schemas used to validate every request that changes the stock:
-deductions and returns (sent by the order service when + or - is pressed on a client order on the POS),
-manual adjustments (Manager only).
+deductions and returns (sent when + or - is pressed on a client order on the POS).
 
 Author: Zacchary Bedard-Chenier
 Date: 20/11/2026
@@ -46,20 +45,3 @@ class DeductionDbSchema(BaseModel):
 # it inherits all fields from DeductionDbSchema
 class ReturnDbSchema(DeductionDbSchema):
     pass
-
-
-# manual correction of one lot (ex: after a physical count), manager only
-class AdjustmentDbSchema(BaseModel):
-    lot_stock_id: int
-    quantity_change: Decimal = Field(decimal_places=3) # can be + or -
-    reason: str = Field(min_length=1, max_length=255)
-
-    @field_validator('quantity_change')
-    @classmethod
-    def change_not_zero(cls, value):
-        return inventory_rules.validate_not_zero(value)
-
-    @field_validator('reason')
-    @classmethod
-    def reason_not_blank(cls, value):
-        return inventory_rules.validate_not_blank(value)

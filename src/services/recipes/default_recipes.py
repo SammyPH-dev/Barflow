@@ -32,7 +32,7 @@ def default_recipes_if_db_empty(session: Session) -> None:
         {
             "name": "Mojito",
             "description": "Rum, lime juice, mint, simple syrup and soda water.",
-            "image_url": "Mojito.png",
+            "image_url": "Mojito.svg",
             "base_price": "14.00",
             "ingredients": [
                 (1, "50.000", "ml"),
@@ -45,7 +45,7 @@ def default_recipes_if_db_empty(session: Session) -> None:
         {
             "name": "Gin and Tonic",
             "description": "Gin, tonic water and a splash of lime juice.",
-            "image_url": "Gin-tonic.png",
+            "image_url": "Gin_tonic.svg",
             "base_price": "12.00",
             "ingredients": [
                 (3, "50.000", "ml"),
@@ -56,12 +56,66 @@ def default_recipes_if_db_empty(session: Session) -> None:
         {
             "name": "Vodka Cranberry",
             "description": "Vodka, cranberry juice and lime juice.",
-            "image_url": "Cranberry-vodka.png",
+            "image_url": "vodka_cranberry.svg",
             "base_price": "12.00",
             "ingredients": [
                 (2, "50.000", "ml"),
                 (13, "120.000", "ml"),
                 (11, "15.000", "ml"),
+            ],
+        },
+        {
+            "name": "Maple Cream Martini",
+            "description": "Vodka, cream and maple syrup. A coffee-free alternative to an Espresso Martini.",
+            "image_url": "espresso_martini.png",
+            "base_price": "16.00",
+            "ingredients": [
+                (2, "45.000", "ml"),
+                (15, "30.000", "ml"),
+                (9, "15.000", "ml"),
+            ],
+        },
+        {
+            "name": "House Ginger Cooler",
+            "description": "Ginger beer and lime juice. A refreshing alternative to house lager.",
+            "image_url": "lager_maison.png",
+            "base_price": "8.00",
+            "ingredients": [
+                (18, "300.000", "ml"),
+                (11, "15.000", "ml"),
+            ],
+        },
+        {
+            "name": "Cherry Gin Aperitif",
+            "description": "Gin, vermouth and cherry syrup. A sweeter Negroni-inspired variation without Campari.",
+            "image_url": "negroni.png",
+            "base_price": "15.00",
+            "ingredients": [
+                (3, "30.000", "ml"),
+                (7, "30.000", "ml"),
+                (8, "10.000", "ml"),
+            ],
+        },
+        {
+            "name": "Maple Whisky",
+            "description": "Whisky sweetened with maple syrup. An Old Fashioned-inspired variation without bitters.",
+            "image_url": "old_fashion.png",
+            "base_price": "15.00",
+            "ingredients": [
+                (4, "60.000", "ml"),
+                (9, "10.000", "ml"),
+            ],
+        },
+        {
+            "name": "Tequila Citrus Fizz",
+            "description": "Tequila, triple sec, lime juice and soda water. A grapefruit-free Paloma-inspired variation.",
+            "image_url": "paloma.png",
+            "base_price": "13.00",
+            "ingredients": [
+                (5, "50.000", "ml"),
+                (6, "15.000", "ml"),
+                (11, "25.000", "ml"),
+                (16, "100.000", "ml"),
             ],
         },
     ]

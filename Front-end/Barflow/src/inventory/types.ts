@@ -49,6 +49,18 @@ export type OrderLine = {
     quantity: number
 }
 
+// One ingredient taken from (or given back to) the stock for a client order
+export type StockItem = {
+    ingredient_id: number
+    quantity: number // in the ingredient's unit (ml / g / unit)
+}
+
+// What POST /api/v1/inventory/deductions returns
+export type DeductionResult = {
+    order_id: number
+    success: boolean // false = not enough stock, nothing was deducted
+}
+
 // What POST /api/v1/inventory/supplier-orders returns (only the fields the page uses).
 export type PlacedSupplierOrder = {
     id: number

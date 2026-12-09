@@ -2,8 +2,8 @@
 API Gateway Tests Module
 
 This module tests the gateway with fake services (httpx MockTransport): no service and no
-database need to run. Run it from the src folder:
-    python -m unittest discover -s gateway/tests -t .
+database need to run. Run it from the Barflow folder (the project root):
+    python -m pytest src/gateway/tests -o addopts=""
 
 Author: Zacchary Bedard-Chenier
 Date: 26/11/2026
@@ -18,11 +18,11 @@ from unittest.mock import patch
 import httpx
 import jwt
 from fastapi.testclient import TestClient
-from services.login.repository import mock_database
-from services.login.security import create_access_token
+from src.services.login.repository import mock_database
+from src.services.login.security import create_access_token
 
 SECRET = 'a-test-secret-that-is-at-least-32-characters-long'
-from gateway import config, main  # noqa: E402
+from src.gateway import config, main  # noqa: E402
 
 # The gateway refuses to start without the secret (normally in local_settings.py, not in Git).
 config.JWT_SECRET_KEY = SECRET
@@ -101,7 +101,7 @@ class GatewayTests(unittest.TestCase):
     def test_user_headers_come_from_the_token_only(self):
         # the client tries to pass itself off as a manager: the token says employee
         headers = {**bearer(make_token(sub='7', role='Employee')), 'X-User-Id': '1', 'X-User-Role': 'manager'}
-        self.client.get('/api/v1/inventory/alerts', headers=headers)
+        self.client.get('/api/v1/inventory/stock', headers=headers)
         sent = self.calls[0].headers
         self.assertEqual(sent['x-user-id'], '7')
         self.assertEqual(sent['x-user-role'], 'employee')
@@ -145,18 +145,18 @@ class GatewayTests(unittest.TestCase):
     # ---- forwarding ----
 
     def test_request_and_answer_pass_unchanged(self):
-        self.reply = lambda request: httpx.Response(409, json={'detail': 'The lot would become negative.'})
-        body = {'lot_stock_id': 1, 'quantity_change': '-5.000', 'reason': 'Broken bottle'}
+        self.reply = lambda request: httpx.Response(404, json={'detail': 'Unknown ingredient.'})
+        body = {'lines': [{'ingredient_id': 999, 'packages': 2}]}
         token = make_token()
-        response = self.client.post('/api/v1/inventory/adjustments?dry=1&dry=2', json=body, headers=bearer(token))
+        response = self.client.post('/api/v1/inventory/supplier-orders?dry=1&dry=2', json=body, headers=bearer(token))
 
-        self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.json(), {'detail': 'The lot would become negative.'})
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json(), {'detail': 'Unknown ingredient.'})
         sent = self.calls[0]
         self.assertEqual(sent.method, 'POST')
         self.assertEqual(
             str(sent.url),
-            f"{config.SERVICES['inventory']}/api/v1/inventory/adjustments?dry=1&dry=2",
+            f"{config.SERVICES['inventory']}/api/v1/inventory/supplier-orders?dry=1&dry=2",
         )
         self.assertEqual(json.loads(sent.content), body)
         self.assertEqual(sent.headers['content-type'], 'application/json')

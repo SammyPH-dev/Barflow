@@ -4,16 +4,29 @@ import os
 from . import recipe_client
 from .schemas import (Recommendations, ExpiringDrink, PopularDrink, RecipeSalesCount)
 from src.services.recommender.inventory_client import get_inventory_stock
+from src.services.recommender.order_client import get_all_orders
 from .schemas import Stock, Recipe
 
-async def get_recipe_sales_counts() -> list[RecipeSalesCount]:
-    """Simulate sales totals until the order-service endpoint is ready."""
+async def get_recipe_sales_counts(Authorization: str) -> list[RecipeSalesCount]:
+    """Return all recipes sales counts."""
+    orders = await get_all_orders(
+        gateway_url=os.getenv("GATEWAY_URL", "http://localhost:8000"),
+        authorization=Authorization,
+    )
+
+    sales_counts: dict[int, int] = {}
+    for order in orders:
+        if order.status == "CANCELLED":
+            continue
+        for item in order.items:
+            sales_counts[item.recipes_id] = sales_counts.get(item.recipes_id, 0) + item.quantity
 
     return [
-        RecipeSalesCount(recipe_id=1, quantity_ordered=28),
-        RecipeSalesCount(recipe_id=2, quantity_ordered=45),
-        RecipeSalesCount(recipe_id=3, quantity_ordered=12),
-        RecipeSalesCount(recipe_id=4, quantity_ordered=20),
+        RecipeSalesCount(
+            recipe_id = recipe_id,
+            quantity_ordered = quantity_ordered,
+        )
+        for recipe_id, quantity_ordered in sales_counts.items()
     ]
 
 
@@ -248,7 +261,7 @@ async def get_popular_drink_recommendations(
 ) -> list[PopularDrink]:
     """Rank available drinks by servings sold, highest first."""
 
-    sales_counts = await get_recipe_sales_counts()
+    sales_counts = await get_recipe_sales_counts(authorization)
 
     recipe_ids = [
         sales.recipe_id

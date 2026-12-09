@@ -17,7 +17,6 @@ from decimal import Decimal
 from sqlalchemy import and_, func, or_, select
 
 from ..models import Ingredient, LotStock
-from .errors import NotFoundError
 
 
 def get_all_stock_levels(session, today=None):
@@ -43,43 +42,6 @@ def get_all_stock_levels(session, today=None):
     return levels_list
 
 
-def get_stock_level(session, ingredient_id, today=None):
-    """Returns the usable stock of a specific ingredient.
-
-    Args:
-        session: The database session of the request.
-        ingredient_id (int): The id of the ingredient.
-        today (date, optional): Date used to know if a lot is expired. Defaults to today.
-
-    Returns:
-        A stock level dict (see level_from_row()).
-
-    Raises:
-        NotFoundError: If the ingredient does not exist.
-    """
-    if today is None:
-        today = date.today()
-
-    query = levels_query(today).where(Ingredient._id == ingredient_id)
-    row = session.execute(query).first()
-
-    if row is None:
-        raise NotFoundError(f'Ingredient with id "{ingredient_id}" not found.')
-
-    return level_from_row(row)
-
-
-def get_all_alerts(session, today=None):
-    """Returns an alert for every ingredient whose usable stock is below its reorder threshold."""
-    alerts_list = []
-
-    for level in get_all_stock_levels(session, today):
-        if level['below_threshold']:
-            alerts_list.append(alert_from_level(level))
-
-    return alerts_list
-
-
 # helpers used by other services
 
 
@@ -88,7 +50,6 @@ def usable_lot_filter(today):
     SQL version of the business rule: quantity > 0 and not expired.
     A lot that expires today is still usable.
     A lot without an expiry date (None) never expires.
-    Must stay the same as LotStock.is_usable().
     """
     return and_(
         LotStock._quantity > 0,
@@ -102,12 +63,6 @@ def crossed_threshold(before, after, threshold):
     This way, the alert is sent once and not again after every following deduction.
     """
     return before >= threshold > after
-
-
-def alert_from_level(level):
-    """Builds an alert dict from a stock level dict."""
-    return make_alert(level['ingredient_id'], level['name'],
-                      level['usable_quantity'], level['reorder_threshold'])
 
 
 def alert_from_ingredient(ingredient, usable_quantity):
