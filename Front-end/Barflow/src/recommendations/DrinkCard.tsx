@@ -37,7 +37,7 @@ export default function DrinkCard({
       )}
 
       <h2>{name}</h2>
-      <p>{description}</p>
+      <p className="drink-card-description">{description}</p>
 
       {price !== undefined && <p>{price} $</p>}
       {/* Show the add button only when the parent provides an onAdd function. */}
