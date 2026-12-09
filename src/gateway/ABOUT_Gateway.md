@@ -64,8 +64,8 @@ Everything the team has to decide or adjust is here. The gateway service had to 
   gateway.* The response of `POST /api/v1/login` may also contain a `user` object (name, role) **for the display only**
   (ex: to show the Manager-only tabs). The gateway ignores it and the services never trust it.
 - **Why an identifier is still needed**, even though the email is unique: the services record **who did what**. The
-  inventory service stores it on every stock movement (deductions, returns, Manager adjustments, supplier orders) and
-  returns it in the movement history. The role alone is not enough. The email is a poor identifier: it is personal data
+  inventory service stores it on every stock movement (deductions, returns, supplier orders).
+  The role alone is not enough. The email is a poor identifier: it is personal data
   (Loi 25) copied into every record, and if a user changes email the old history no longer matches.
 - **To decide:** which identifier goes in `sub`: the user id or the employee number (`empNumb`)? The gateway
   accepts **digits only**. If it is not numeric, `auth.py` and the `X-User-Id` handling of the services
@@ -105,7 +105,7 @@ Everything the team has to decide or adjust is here. The gateway service had to 
   `X-User-Id` / `X-User-Role`: the gateway ignores them.
 - Errors: read `detail`. For a `422` made by FastAPI, `detail` is a **list** of invalid fields, not a string.
 - The POS is only ever a **sender**: it has no server, so a service cannot push something to it. Today the POS asks
-  (ex: `GET /api/v1/inventory/alerts`). If pushing is needed later: polling, or WebSocket / Server-Sent Events
+  (ex: `GET /api/v1/inventory/stock`). If pushing is needed later: polling, or WebSocket / Server-Sent Events
   (the gateway would have to support them).
 
 ### 5. Secrets, Docker and deployment
@@ -209,7 +209,7 @@ Inventory answers:   POS  <-  Gateway  <-  Inventory service   (the answer trave
 ```
 
 A service therefore cannot push something to the POS on its own (ex: "stock is low, show an alert now").
-Today the POS asks (ex: `GET /api/v1/inventory/alerts`). If pushing is needed later, the options are
+Today the POS asks (ex: `GET /api/v1/inventory/stock`). If pushing is needed later, the options are
 polling (the POS asks regularly) or a connection that the POS opens and keeps (WebSocket or Server-Sent
 Events), which the gateway would have to support.
 
@@ -227,10 +227,10 @@ The gateway does three jobs and nothing else:
 
 ### A request arrives
 
-Example: an employee's POS calls `GET /api/v1/inventory/movements?limit=50` with `Authorization: Bearer <token>`.
+Example: an employee's POS sends `POST /api/v1/inventory/supplier-orders` with `Authorization: Bearer <token>`.
 
 FastAPI matches the catch-all route `/api/v1/{path:path}` and calls `redirect(path, request)`:
-- `path` = `"inventory/movements"` (what comes after `/api/v1/`);
+- `path` = `"inventory/supplier-orders"` (what comes after `/api/v1/`);
 - `request` = the object with the method, URL, headers and body.
 
 `redirect` starts a timer, calls `handle_request`, writes **one log line** (method, path, status, duration;
@@ -241,9 +241,9 @@ never the token, the body or the query string) and returns the response.
 | # | What it does | Example |
 |---|---|---|
 | 1 | **Find the receiver service.** The first word of `path` is looked up in `config.SERVICES`. Unknown: **404**. | `"inventory"` -> `http://127.0.0.1:8002` |
-| 2 | **Build the headers to send.** Start with an empty dict. Copy only `content-type` and `accept` from the sender, plus `authorization`. Every other header is never copied, including a fake `X-User-Role`. | `{accept, authorization}` |
+| 2 | **Build the headers to send.** Start with an empty dict. Copy only `content-type` and `accept` from the sender, plus `authorization`. Every other header is never copied, including a fake `X-User-Role`. | `{content-type, accept, authorization}` |
 | 3 | **Check the user.** Unless the route is public, `read_user` checks the token: signature, expiry, numeric `sub`, known `role`. Any problem: **401**, nothing is forwarded. If valid, the gateway adds `x-user-id` and `x-user-role` itself. | `x-user-id: 8`, `x-user-role: employee` |
-| 4 | **Build the address** on the receiver service: its address + the same path + the same query string. | `http://127.0.0.1:8002/api/v1/inventory/movements?limit=50` |
+| 4 | **Build the address** on the receiver service: its address + the same path + the same query string. | `http://127.0.0.1:8002/api/v1/inventory/supplier-orders` |
 | 5 | **Send and return.** Read the body, call `forward()` (in `proxy.py`) and return what comes back. | |
 
 ### `forward()`
@@ -254,7 +254,7 @@ It sends the request to the receiver service with the shared client.
 - **The receiver cannot be reached** (not running, too slow, broken answer): the gateway makes its own
   answer, **503** `{"detail": "The <service> service is unavailable."}`.
 
-In the example, inventory answers `403` because the movements are Manager-only, and the POS receives exactly that.
+In the example, inventory answers `403` because supplier orders are Manager-only, and the POS receives exactly that.
 
 ### Why it is built this way
 

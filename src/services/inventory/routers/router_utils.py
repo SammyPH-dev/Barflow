@@ -70,20 +70,6 @@ def date_json(value):
     return value.isoformat() if value is not None else None
 
 
-def movement_json(movement):
-    # one change to the quantity of a lot (see models/stock_movement.py)
-    return {
-        'id': movement._id,
-        'lot_stock_id': movement._lot_stock_id,
-        'type': movement._type.value,
-        'quantity_change': quantity_json(movement._quantity_change),
-        'order_id': movement._order_id,
-        'reason': movement._reason,
-        'user_id': movement._user_id,
-        'created_at': movement._created_at.isoformat()
-    }
-
-
 def alert_json(alert):
     return {
         'ingredient_id': alert['ingredient_id'],

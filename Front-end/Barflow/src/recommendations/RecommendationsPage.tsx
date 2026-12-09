@@ -9,9 +9,12 @@ import {
   getOrder,
   getRecipeForCart,
   getRecommendations,
+  mergeStockItems,
+  recipeStockItems,
   updateOrderItem,
   useOrders,
 } from "./recommendationsApi";
+import { deductStock, returnStock } from "../inventory/inventoryApi";
 import type { CartItem } from "../components/OrderCart";
 import type { AllDrink, RecommendationsResponse } from "./types";
 import RecommendationSection from "./RecommendationSection";
@@ -167,37 +170,58 @@ export default function RecommendationsPage({ activePage, onNavigate, accessToke
       const existingItem = currentItems.find(
         (item) => item.recipeId === recipe.recipe_id,
       );
-      let updatedItems: CartItem[];
+      // checked before the deduction, so no stock is taken for a drink that will be refused
+      if (existingItem && existingItem.quantity >= 50) {
+        setCartError("A drink cannot have more than 50 servings on one order.");
+        return;
+      }
 
-      if (existingItem) {
-        if (existingItem.quantity >= 50) {
-          setCartError("A drink cannot have more than 50 servings on one order.");
+      // the ingredients of 1 serving are taken out of the inventory before the item is saved
+      const stockItems = recipeStockItems(recipe, 1);
+      if (stockItems.length > 0) {
+        const deduction = await deductStock(accessToken, orderId, stockItems);
+        // not enough stock: nothing was deducted and the drink is not added
+        if (!deduction.success) {
+          setCartError(`Not enough stock to add ${recipe.name}.`);
           return;
         }
-        const updatedItem = await updateOrderItem(
-          accessToken,
-          existingItem.id,
-          existingItem.quantity + 1,
-        );
-        updatedItems = currentItems.map((item) =>
-          item.id === updatedItem.id
-            ? { ...item, quantity: updatedItem.quantity }
-            : item,
-        );
-      } else {
-        const savedItem = await addOrderItem(accessToken, orderId, recipe.recipe_id);
-        updatedItems = [
-          ...currentItems,
-          {
-            id: savedItem.id,
-            recipeId: savedItem.recipes_id,
-            name: recipe.name,
-            description: recipe.description,
-            quantity: savedItem.quantity,
-            unitPrice: Number(savedItem.unit_price),
-            modifiers: savedItem.special_instructions ?? undefined,
-          },
-        ];
+      }
+
+      // saves the drink in the order service: +1 on its line, or a new line
+      let updatedItems: CartItem[];
+      try {
+        if (existingItem) {
+          const updatedItem = await updateOrderItem(
+            accessToken,
+            existingItem.id,
+            existingItem.quantity + 1,
+          );
+          updatedItems = currentItems.map((item) =>
+            item.id === updatedItem.id
+              ? { ...item, quantity: updatedItem.quantity }
+              : item,
+          );
+        } else {
+          const savedItem = await addOrderItem(accessToken, orderId, recipe.recipe_id);
+          updatedItems = [
+            ...currentItems,
+            {
+              id: savedItem.id,
+              recipeId: savedItem.recipes_id,
+              name: recipe.name,
+              description: recipe.description,
+              quantity: savedItem.quantity,
+              unitPrice: Number(savedItem.unit_price),
+              modifiers: savedItem.special_instructions ?? undefined,
+            },
+          ];
+        }
+      } catch (error) {
+        // the item was not saved: its ingredients go back to the inventory
+        if (stockItems.length > 0) {
+          await returnStock(accessToken, orderId, stockItems).catch(() => undefined);
+        }
+        throw error;
       }
 
       if (requestId === orderLoadRequest.current) {
@@ -282,34 +306,62 @@ export default function RecommendationsPage({ activePage, onNavigate, accessToke
 
     try {
       setCartError(null);
-      if (newQuantity <= 0) {
-        const deleted = await deleteOrderItem(accessToken, itemId);
-        if (!deleted) {
-          throw new Error("The drink could not be removed from the order.");
-        }
-        if (selectedOrder?.id === orderId) {
-          setItems((currentItems) =>
-            currentItems.filter((cartItem) => cartItem.id !== itemId),
-          );
-        }
-        await refreshSelectedOrder(orderId);
-        return;
-      }
-
       if (newQuantity > 50) {
         setCartError("A drink cannot have more than 50 servings on one order.");
         return;
       }
 
-      const updatedItem = await updateOrderItem(accessToken, itemId, newQuantity);
-      if (selectedOrder?.id === orderId) {
-        setItems((currentItems) =>
-          currentItems.map((cartItem) =>
-            cartItem.id === updatedItem.id
-              ? { ...cartItem, quantity: updatedItem.quantity }
-              : cartItem,
-          ),
-        );
+      // "+" = servings to take out of the inventory, "-" = servings to give back
+      const change = Math.max(newQuantity, 0) - item.quantity;
+      if (change === 0) return;
+      // the recipe gives the ingredients and quantities of 1 serving
+      const recipe = await getRecipeForCart(item.recipeId, accessToken);
+      const stockItems = recipeStockItems(recipe, Math.abs(change));
+
+      if (change > 0 && stockItems.length > 0) {
+        const deduction = await deductStock(accessToken, orderId, stockItems);
+        // not enough stock: nothing was deducted and the quantity stays the same
+        if (!deduction.success) {
+          setCartError(`Not enough stock to add ${item.name}.`);
+          return;
+        }
+      }
+
+      // saves the new quantity in the order service (0 = the line is removed)
+      try {
+        if (newQuantity <= 0) {
+          const deleted = await deleteOrderItem(accessToken, itemId);
+          if (!deleted) {
+            throw new Error("The drink could not be removed from the order.");
+          }
+          if (selectedOrder?.id === orderId) {
+            setItems((currentItems) =>
+              currentItems.filter((cartItem) => cartItem.id !== itemId),
+            );
+          }
+        } else {
+          const updatedItem = await updateOrderItem(accessToken, itemId, newQuantity);
+          if (selectedOrder?.id === orderId) {
+            setItems((currentItems) =>
+              currentItems.map((cartItem) =>
+                cartItem.id === updatedItem.id
+                  ? { ...cartItem, quantity: updatedItem.quantity }
+                  : cartItem,
+              ),
+            );
+          }
+        }
+      } catch (error) {
+        // the order was not changed: the servings taken out go back to the inventory
+        if (change > 0 && stockItems.length > 0) {
+          await returnStock(accessToken, orderId, stockItems).catch(() => undefined);
+        }
+        throw error;
+      }
+
+      // the servings removed go back to the inventory once the order is updated
+      if (change < 0 && stockItems.length > 0) {
+        await returnStock(accessToken, orderId, stockItems);
       }
       await refreshSelectedOrder(orderId);
     } catch (error) {
@@ -373,6 +425,19 @@ export default function RecommendationsPage({ activePage, onNavigate, accessToke
       setCartError(null);
       setCheckoutMessage(null);
       const cancelledOrder = await cancelOrder(accessToken, orderId);
+
+      // everything the order still holds goes back to the inventory
+      const orderRecipes = await Promise.all(
+        items.map((item) => getRecipeForCart(item.recipeId, accessToken)),
+      );
+      // one request for the whole order: the same ingredient in several drinks is added up
+      const stockItems = mergeStockItems(
+        items.map((item, index) => recipeStockItems(orderRecipes[index], item.quantity)),
+      );
+      if (stockItems.length > 0) {
+        await returnStock(accessToken, orderId, stockItems);
+      }
+
       await reloadOrders();
 
       if (selectedOrder?.id === orderId) {

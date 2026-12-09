@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../services/api";
 import type { RecommendationsResponse, AllDrink } from "./types";
+import type { StockItem } from "../inventory/types";
 import type {
   OrderDetails,
   OrderItemSummary,
@@ -46,7 +47,34 @@ export type CartRecipe = {
   name: string;
   description: string;
   base_price: string;
+  // ingredients and quantities of 1 serving, used to deduct or return the stock to the inventory
+  ingredient_ids: { ingredient_id: number; quantity: string; unit: string }[];
 };
+
+// Ingredients of a number of servings of a recipe. Rounded to 3 decimals (the inventory refuses more)
+export function recipeStockItems(recipe: CartRecipe, servings: number): StockItem[] {
+  return recipe.ingredient_ids.map((ingredient) => ({
+    ingredient_id: ingredient.ingredient_id,
+    quantity: Math.round(Number(ingredient.quantity) * servings * 1000) / 1000,
+  }));
+}
+
+// Adds up the same ingredient used by several recipes (the inventory accepts each ingredient only once)
+// So if for example, two drinks that both use lime juice are returned to the inventory,
+// their shared ingredients are merged together before being returned to the inventory
+export function mergeStockItems(lists: StockItem[][]): StockItem[] {
+  // ingredient id -> total quantity of every drink that uses it
+  const totals = new Map<number, number>();
+  for (const list of lists) {
+    for (const item of list) {
+      totals.set(item.ingredient_id, (totals.get(item.ingredient_id) ?? 0) + item.quantity);
+    }
+  }
+  return [...totals].map(([ingredient_id, quantity]) => ({
+    ingredient_id,
+    quantity: Math.round(quantity * 1000) / 1000,
+  }));
+}
 
 // Retrieve one recipe, including its base price, through the gateway.
 export async function getRecipeForCart(

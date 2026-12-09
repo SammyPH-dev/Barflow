@@ -139,7 +139,7 @@ async def handle_request(path, request):
 
     # builds the address of the service route to call
     url = base_url + request.url.path  # ex: http://127.0.0.1:8002 + /api/v1/inventory/stock
-    if request.url.query:  # if the request has a filter, ex: "type=ADJUSTMENT&limit=50" from the inventory service
+    if request.url.query:  # if the request has a query string, ex: "limit=50"
         url = url + '?' + request.url.query
 
     body = await request.body() # asynchronous

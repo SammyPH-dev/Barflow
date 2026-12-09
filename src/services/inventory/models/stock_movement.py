@@ -6,7 +6,6 @@ It is a log of every change made to the quantity of a lot.
 
 The log is used to:
 - give back an item removed from a client order (- on the POS) to the same lots it was taken from;
-- keep a trace of losses and manual adjustments;
 - stop the offline POS from deducting twice when it sends the same request again
   (one button press id per + or - press).
 
@@ -39,7 +38,6 @@ class StockMovement(Base):
     # id of the client order in the order service (no foreign key, the table is in another service)
     _order_id = Column(Integer, nullable=True)
     _button_press_id = Column(String(64), nullable=True)
-    _reason = Column(String(255), nullable=True)
     # id of the user (no foreign key, the users are not in this service). Only the id, no personal data (Loi 25)
     _user_id = Column(Integer, nullable=True)
     _created_at = Column(DateTime, nullable=False, server_default=func.now())
