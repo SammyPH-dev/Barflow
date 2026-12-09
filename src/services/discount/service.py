@@ -26,6 +26,7 @@ def _calculate_savings(
     amount: Decimal,
     items: list[DiscountBestItem],
 ) -> Decimal:
+    """Calculate rounded savings capped by the eligible line totals."""
     eligible_subtotal = sum(
         (item.line_total for item in items),
         start=Decimal("0.00"),
@@ -51,6 +52,7 @@ class DiscountService():
     """Create, retrieve, update, and delete discounts using a SQLAlchemy session."""
 
     def __init__(self) -> None:
+        """Initialize a stateless discount service."""
         pass
 
     def create_discount(

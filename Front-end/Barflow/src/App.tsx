@@ -4,9 +4,7 @@ import LoginCard from './components/LoginCard/LoginCard'
 import ProfileSelection from './components/ProfileSelection/ProfileSelection'
 import RecommendationsPage from './recommendations/RecommendationsPage'
 import InventoryPage from './inventory/InventoryPage'
-import BillsPage from './bills/BillsPage'
 import DiscountsPage from './discounts/DiscountsPage'
-import ActivityPage from './activity/ActivityPage'
 import type { SidebarPage } from './navigation/Sidebar'
 import { clearRole } from './services/permissions'
 import './App.css'
@@ -66,14 +64,10 @@ export default function App() {
     switch (page) {
       case 'Sales':
         return <RecommendationsPage activePage={page} onNavigate={navigate} accessToken={token}/>
-      case 'Bills':
-        return <BillsPage activePage={page} onNavigate={navigate} accessToken={token}/>
       case 'Inventory':
         return <InventoryPage activePage={page} onNavigate={navigate} accessToken={token} onDiscountRecipe={openDiscountFor}/>
       case 'Discounts':
         return <DiscountsPage activePage={page} onNavigate={navigate} accessToken={token} preselectedRecipeId={discountRecipeId}/>
-      case 'Activity':
-        return <ActivityPage activePage={page} onNavigate={navigate} accessToken={token}/>
     }
   }
 

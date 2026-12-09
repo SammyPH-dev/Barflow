@@ -29,7 +29,3 @@ class LotStock(Base):
     _reception_date = Column(Date, nullable=False)
     # calculated from the shelf life of the ingredient, None means the lot never expires
     _exp_date = Column(Date, nullable=True)
-
-    def is_usable(self, today):
-        # a lot is usable only if quantity > 0 and it is not expired.
-        return self._quantity > 0 and (self._exp_date is None or self._exp_date >= today)

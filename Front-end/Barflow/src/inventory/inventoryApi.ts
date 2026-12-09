@@ -1,6 +1,6 @@
 import { apiRequest } from "../services/api"
 import { getIngredientImage } from "./ingredientImages"
-import type { Ingredient, InventoryItem, OrderLine, PlacedSupplierOrder, StockLevel } from "./types"
+import type { DeductionResult, Ingredient, InventoryItem, OrderLine, PlacedSupplierOrder, StockItem, StockLevel } from "./types"
 
 const INVENTORY = "/api/v1/inventory"
 
@@ -35,5 +35,23 @@ export async function placeSupplierOrder(accessToken: string, lines: OrderLine[]
         body: JSON.stringify({
             lines: lines.map((line) => ({ ingredient_id: line.item.id, packages: line.quantity })),
         }),
+    })
+}
+
+// "+" on a client order: takes the ingredients of the item out of the stock (all ingredients from the recipe or nothing)
+export function deductStock(accessToken: string, orderId: number, items: StockItem[]): Promise<DeductionResult> {
+    return apiRequest<DeductionResult>(`${INVENTORY}/deductions`, accessToken, {
+        method: "POST",
+        // a new id for each press: if the same request is sent again, the service does not apply it twice
+        body: JSON.stringify({ order_id: orderId, button_press_id: crypto.randomUUID(), items }),
+    })
+}
+
+// "-" on a client order: gives the ingredients back to the lots they were taken from
+export function returnStock(accessToken: string, orderId: number, items: StockItem[]): Promise<{ message: string }> {
+    return apiRequest<{ message: string }>(`${INVENTORY}/returns`, accessToken, {
+        method: "POST",
+        // a new id for each press: if the same request is sent again, the service does not apply it twice
+        body: JSON.stringify({ order_id: orderId, button_press_id: crypto.randomUUID(), items }),
     })
 }

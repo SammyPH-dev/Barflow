@@ -37,5 +37,4 @@ class MovementType(str, enum.Enum):
     RESTOCK = 'RESTOCK' # supplier order received, its lots are added to the inventory
     DEDUCTION = 'DEDUCTION' # item added to a client order, + on the POS
     RETURN = 'RETURN' # item removed from a client order, - on the POS
-    ADJUSTMENT = 'ADJUSTMENT' # manual change of a lot by the manager: breakage, spoilage, spill or count correction (+ or -)
 

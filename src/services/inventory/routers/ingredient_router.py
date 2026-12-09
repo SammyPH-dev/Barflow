@@ -1,11 +1,8 @@
 """
 Ingredient Routes Module
 
-This module implements the REST endpoints for the ingredients (name, unit, shelf life, reorder threshold).
-
-Permissions:
-Reading the ingredients: any logged-in user.
-Everything else: Manager only.
+This module implements the REST endpoint that lists the ingredients (name, unit, shelf life, reorder threshold).
+Any logged-in user can read them.
 
 Author: Zacchary Bedard-Chenier
 Date: 20/11/2026
@@ -17,10 +14,9 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from ..database_connection import get_session
-from ..permissions import manager_required, user_required
-from ..schemas.ingredient import IngredientDbSchema, IngredientUpdateDbSchema
+from ..permissions import user_required
 from ..services import ingredient_service
-from .router_utils import error_response, money_json, quantity_json
+from .router_utils import money_json, quantity_json
 
 router = APIRouter(tags=['ingredients'])
 
@@ -55,59 +51,3 @@ def get_all_ingredients(session: Session = Depends(get_session),
         status_code=200
     )
 
-
-# create_ingredient()
-@router.post('/ingredients')
-def create_ingredient(data: IngredientDbSchema,
-                      session: Session = Depends(get_session),
-                      manager: dict = Depends(manager_required)):
-    """Create a new ingredient.
-
-    Args:
-        None. The ingredient is obtained from the JSON request body containing:
-            - name (str): Name of the ingredient (must be unique).
-            - mesure_unit (str): 'ml', 'g' or 'unit'.
-            - reorder_threshold (int, optional): Stock quantity under which an alert is sent (0 = no alert).
-            - shelf_life_days (int, optional): Days the ingredient lasts after it is ordered,
-              absent = never expires.
-            - package_size (decimal): Size of one package sold by the supplier, in mesure_unit (ex: 750).
-            - package_price (decimal): Price of one package (ex: 28.00).
-
-    Returns:
-        A JSON object containing the created ingredient and HTTP 201 (Created).
-        On error: JSON error message and appropriate HTTP status code
-        (403 not a Manager, 409 name already used, 422 invalid data, 500 server error).
-    """
-    try:
-        ingredient = ingredient_service.create_ingredient(session, data)
-        session.commit()
-
-        return JSONResponse(ingredient_json(ingredient), status_code=201)
-    except Exception as e:
-        return error_response(session, e, 'creating the ingredient')
-
-
-# update_ingredient(ingredient_id)
-@router.patch('/ingredients/{ingredient_id}')
-def update_ingredient(ingredient_id: int,
-                      data: IngredientUpdateDbSchema,
-                      session: Session = Depends(get_session),
-                      manager: dict = Depends(manager_required)):
-    """Update an ingredient. Only the fields sent are changed.
-
-    Args:
-        ingredient_id (int): The id of the ingredient to update.
-
-    Returns:
-        A JSON object containing the updated ingredient and HTTP 200 (OK).
-        On error: JSON error message and appropriate HTTP status code
-        (400 no data, 403 not a Manager, 404 unknown ingredient,
-        409 name already used or null field, 422 invalid data, 500 server error).
-    """
-    try:
-        ingredient = ingredient_service.update_ingredient(session, ingredient_id, data)
-        session.commit()
-
-        return JSONResponse(ingredient_json(ingredient), status_code=200)
-    except Exception as e:
-        return error_response(session, e, f'updating the ingredient with id "{ingredient_id}"')

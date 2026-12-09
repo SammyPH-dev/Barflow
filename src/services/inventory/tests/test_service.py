@@ -2,7 +2,7 @@
 Inventory Service Unit Tests Module
 
 This module tests the business logic of the inventory service (stock levels, deductions,
-returns, adjustments) with an in-memory SQLite database.
+returns) with an in-memory SQLite database.
 
 Run from the "src" folder:  python -m unittest discover -s services/inventory/tests -t .
 Note: SQLite ignores the row locks (FOR UPDATE), the locks can only be tested on MariaDB.
@@ -25,10 +25,10 @@ from services.inventory.models import (
     Base, Ingredient, LotStock, MesureUnit, MovementType, StockMovement,
 )
 from services.inventory.schemas.stock_update import (
-    AdjustmentDbSchema, DeductionDbSchema, DeductionItemDbSchema, ReturnDbSchema,
+    DeductionDbSchema, DeductionItemDbSchema, ReturnDbSchema,
 )
 from services.inventory.services import (
-    adjustment_service, client_order_service, movement_service, stock_service,
+    client_order_service, movement_service, stock_service,
 )
 from services.inventory.services.errors import InvalidOperationError, NotFoundError
 
@@ -54,6 +54,12 @@ def returning(order_id, button_press_id, quantities):
         button_press_id=button_press_id,
         items=[DeductionItemDbSchema(ingredient_id=i, quantity=q) for i, q in quantities.items()],
     )
+
+
+def level_of(session, ingredient_id, today):
+    """The stock level of one ingredient, taken from the list returned by GET /stock."""
+    return next(level for level in stock_service.get_all_stock_levels(session, today)
+                if level['ingredient_id'] == ingredient_id)
 
 
 class InventoryTestCase(unittest.TestCase):
@@ -92,34 +98,25 @@ class StockLevelTests(InventoryTestCase):
         self.lot(self.vodka, 500, exp_in_days=10)
         self.lot(self.vodka, 300, exp_in_days=-1)   # expired
         self.lot(self.vodka, 0, exp_in_days=10)     # empty
-        level = stock_service.get_stock_level(self.s, self.vodka._id, TODAY)
+        level = level_of(self.s, self.vodka._id, TODAY)
         self.assertEqual(level['usable_quantity'], D('500'))
         self.assertEqual(level['next_expiry'], TODAY + timedelta(days=10))
 
     def test_lot_expiring_today_is_usable(self):
         self.lot(self.vodka, 200, exp_in_days=0)
-        level = stock_service.get_stock_level(self.s, self.vodka._id, TODAY)
+        level = level_of(self.s, self.vodka._id, TODAY)
         self.assertEqual(level['usable_quantity'], D('200'))
 
-    def test_is_usable_matches_the_sql_filter(self):
-        self.assertTrue(self.lot(self.vodka, 1, exp_in_days=0).is_usable(TODAY))
-        self.assertFalse(self.lot(self.vodka, 1, exp_in_days=-1).is_usable(TODAY))
-        self.assertFalse(self.lot(self.vodka, 0).is_usable(TODAY))
-
     def test_ingredient_without_lot_shows_zero(self):
-        level = stock_service.get_stock_level(self.s, self.lime._id, TODAY)
+        level = level_of(self.s, self.lime._id, TODAY)
         self.assertEqual(level['usable_quantity'], 0)
         self.assertIsNone(level['next_expiry'])
 
-    def test_unknown_ingredient(self):
-        with self.assertRaises(NotFoundError):
-            stock_service.get_stock_level(self.s, 999, TODAY)
-
-    def test_alerts_only_below_threshold(self):
+    def test_below_threshold_only_under_the_reorder_threshold(self):
         self.lot(self.vodka, 50)      # below 100
-        self.lot(self.lime, 1)        # threshold 0 -> never alerts
-        alerts = stock_service.get_all_alerts(self.s, TODAY)
-        self.assertEqual([alert['name'] for alert in alerts], ['Vodka'])
+        self.lot(self.lime, 1)        # threshold 0 -> never below
+        levels = stock_service.get_all_stock_levels(self.s, TODAY)
+        self.assertEqual([level['name'] for level in levels if level['below_threshold']], ['Vodka'])
 
 
 class DeductionTests(InventoryTestCase):
@@ -253,77 +250,21 @@ class ReturnTests(InventoryTestCase):
         self.assertEqual(lot._quantity, D('400'))
 
 
-class AdjustmentTests(InventoryTestCase):
-    def adjust(self, lot_id, change, reason='count', **kwargs):
-        data = AdjustmentDbSchema(lot_stock_id=lot_id, quantity_change=D(change), reason=reason)
-        return adjustment_service.adjust_lot(self.s, data, today=TODAY, **kwargs)
-
-    def test_negative_change_reduces_stock_and_is_logged(self):
-        lot = self.lot(self.vodka, 500)
-        movement, alert = self.adjust(lot._id, '-50', reason='spill', user_id=7)
-        self.assertEqual(lot._quantity, D('450'))
-        self.assertEqual((movement._type, movement._quantity_change, movement._user_id),
-                         (MovementType.ADJUSTMENT, D('-50'), 7))
-
-    def test_positive_change_adds_stock(self):
-        lot = self.lot(self.vodka, 100)
-        self.adjust(lot._id, '25')
-        self.assertEqual(lot._quantity, D('125'))
-
-    def test_change_cannot_make_stock_negative(self):
-        lot = self.lot(self.vodka, 10)
-        with self.assertRaises(InvalidOperationError):
-            self.adjust(lot._id, '-11')
-        self.assertEqual(lot._quantity, 10)
-
-    def test_negative_change_can_trigger_alert(self):
-        lot = self.lot(self.vodka, 150)
-        movement, alert = self.adjust(lot._id, '-80', reason='broken')
-        self.assertIsNotNone(alert)
-        self.assertEqual(alert['usable_quantity'], D('70'))
-
-    def test_unknown_lot(self):
-        with self.assertRaises(NotFoundError):
-            self.adjust(99, '-1')
-
-
-
 class MovementTests(InventoryTestCase):
     def test_record_movement_changes_lot_and_logs_it(self):
         lot = self.lot(self.vodka, 100)
         movement = movement_service.record_movement(
-            self.s, lot, D('-30'), MovementType.ADJUSTMENT, user_id=3, reason='spill')
+            self.s, lot, D('-30'), MovementType.DEDUCTION, user_id=3, order_id=7)
         self.assertEqual(lot._quantity, D('70'))
-        self.assertEqual((movement._lot_stock_id, movement._quantity_change, movement._reason),
-                         (lot._id, D('-30'), 'spill'))
+        self.assertEqual((movement._lot_stock_id, movement._quantity_change, movement._order_id),
+                         (lot._id, D('-30'), 7))
 
     def test_record_movement_refuses_negative_lot(self):
         lot = self.lot(self.vodka, 10)
         with self.assertRaises(InvalidOperationError):
-            movement_service.record_movement(self.s, lot, D('-11'), MovementType.ADJUSTMENT)
+            movement_service.record_movement(self.s, lot, D('-11'), MovementType.DEDUCTION)
         self.assertEqual(lot._quantity, D('10'))
         self.assertEqual(self.s.query(StockMovement).count(), 0)
-
-    def test_every_change_type_is_listed_and_filtered(self):
-        vodka_lot = self.lot(self.vodka, 500)
-        lime_lot = self.lot(self.lime, 10)
-        client_order_service.deduct(self.s, deduction(1, 'd1', {self.vodka._id: D('50')}), today=TODAY)
-        client_order_service.return_items(self.s, returning(1, 'r1', {self.vodka._id: D('20')}))
-        adjustment_service.adjust_lot(
-            self.s, AdjustmentDbSchema(lot_stock_id=lime_lot._id, quantity_change=D('-2'),
-                                       reason='spoiled'), today=TODAY)
-
-        all_movements = movement_service.list_movements(self.s)
-        # newest first
-        self.assertEqual([m._type for m in all_movements],
-                         [MovementType.ADJUSTMENT, MovementType.RETURN, MovementType.DEDUCTION])
-
-        vodka_only = movement_service.list_movements(self.s, ingredient_id=self.vodka._id)
-        self.assertEqual({m._lot_stock_id for m in vodka_only}, {vodka_lot._id})
-        self.assertEqual(len(movement_service.list_movements(self.s, order_id=1)), 2)
-        returns = movement_service.list_movements(self.s, movement_type=MovementType.RETURN)
-        self.assertEqual([m._quantity_change for m in returns], [D('20')])
-        self.assertEqual(len(movement_service.list_movements(self.s, limit=1)), 1)
 
 
 if __name__ == '__main__':

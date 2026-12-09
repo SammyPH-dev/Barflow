@@ -83,11 +83,15 @@ class OrderResponse(BaseModel):
     items:List[OrderItemResponse] = Field(default_factory=list)
     model_config=ConfigDict(from_attributes=True)
 class DiscountType(StrEnum):
+    """Discount types returned by the discount service."""
+
     PERCENTAGE = "percentage"
     FIXED_AMOUNT = "fixed_amount"
 
 
 class DiscountValidationResponse(BaseModel):
+    """Validated discount details and eligible recipe IDs."""
+
     id: int
     discount_type: DiscountType
     amount: Decimal
