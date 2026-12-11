@@ -89,7 +89,7 @@ export default function App() {
       ) : (
         <main className="app-main">
           <ProfileSelection onSelectProfile={setUsername} />
-          <LoginCard 
+          <LoginCard
             username={username}
             onUsernameChange={setUsername}
             onConnect={handleConnect}

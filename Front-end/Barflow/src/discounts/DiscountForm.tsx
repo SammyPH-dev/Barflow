@@ -6,7 +6,7 @@ import type { Recipe } from "../inventory/types";
 import { createDiscount } from "./discountsApi";
 import type { DiscountResponse, DiscountType } from "./types";
 
-// datetime-local inputs need "YYYY-MM-DDTHH:mm" in local time
+/** Converts an API date string to the local format expected by datetime-local inputs. */
 function toDateTimeLocal(value: string): string {
 	const date = new Date(value);
 	if (Number.isNaN(date.getTime())) {
@@ -16,6 +16,7 @@ function toDateTimeLocal(value: string): string {
 	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+/** Parses a positive amount with at most two decimal places, or returns null. */
 function parsePositiveAmount(value: string): number | null {
 	const trimmedValue = value.trim();
 	if (!/^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(trimmedValue)) {
@@ -26,18 +27,25 @@ function parsePositiveAmount(value: string): number | null {
 	return Number.isFinite(parsedValue) && parsedValue > 0 ? parsedValue : null;
 }
 
+/** Data and callbacks used by the discount creation form and price preview. */
 type DiscountFormProps = {
+	/** Access token used when creating the discount. */
 	accessToken: string;
+	/** Menu items available for selection, or null while they are loading. */
 	recipes: Recipe[] | null;
+	/** Error reported while loading menu items, if any. */
 	recipeLoadError: string | null;
+	/** Optional menu item to preselect when opening the form. */
 	initialRecipeId?: number | null;
-	// Existing discount chosen in the lists: its info fills the form and the preview.
-	// The parent remounts the form (key) each time this changes.
+	/** Existing discount to display in the form and price preview. */
 	viewedDiscount?: DiscountResponse | null;
+	/** Clears the currently viewed discount and returns to a new form. */
 	onClearView?: () => void;
+	/** Called after a discount is successfully created. */
 	onCreated: () => void;
 };
 
+/** Renders the discount creation form and a live price preview. */
 export default function DiscountForm({
 	accessToken,
 	recipes,
@@ -88,6 +96,7 @@ export default function DiscountForm({
 		return savingsCents === null ? [] : [{ recipe, savingsCents }];
 	});
 
+	/** Validates the form, creates the discount, and reports the result in the UI. */
 	async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
 		setFormError(null);

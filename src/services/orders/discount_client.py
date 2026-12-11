@@ -15,7 +15,20 @@ def lookup_discount(
         recipe_ids: list[int],
         authorization: str,
     ) -> DiscountValidationResponse:
-    """Validate a promo code and its recipe eligibility through the gateway."""
+    """Validate a promo code and its recipe eligibility through the gateway.
+
+    Args:
+        promo_code: Code to validate.
+        recipe_ids: Recipe IDs that the order discount should cover.
+        authorization: Authorization header forwarded to the gateway.
+
+    Returns:
+        The validated discount and the recipe IDs eligible for it.
+
+    Raises:
+        HTTPException: If the gateway is unavailable, rejects the request, or
+            returns an invalid response.
+    """
     gateway_url = os.getenv("GATEWAY_URL")
 
     if not gateway_url:
@@ -57,7 +70,20 @@ def lookup_best_discount(
         items: list[OrderItem],
         authorization: str,
 ) -> Optional[DiscountValidationResponse]:
-    """Ask the discount service for the best eligible discount for these lines."""
+    """Find the best discount eligible for the supplied order items.
+
+    Args:
+        items: Order lines to evaluate.
+        authorization: Authorization header forwarded to the gateway.
+
+    Returns:
+        The best validated discount, or ``None`` if there are no items or no
+        applicable discount.
+
+    Raises:
+        HTTPException: If the gateway is unavailable, rejects the request, or
+            returns an invalid response.
+    """
     if not items:
         return None
 

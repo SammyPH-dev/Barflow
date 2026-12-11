@@ -10,20 +10,33 @@ import {
 } from "./discountsApi";
 import type { DiscountResponse } from "./types";
 
+/** Data, status flags, and actions exposed by the useDiscounts hook. */
 type UseDiscountsResult = {
+    /** Loaded menu items, or null while loading or if unavailable. */
     recipes: Recipe[] | null;
+    /** Recipe-loading error, if one occurred. */
     recipeLoadError: string | null;
+    /** Loaded discounts, or null while loading or if unavailable. */
     discounts: DiscountResponse[] | null;
+    /** Combined initial-loading error, if one occurred. */
     loadError: string | null;
+    /** Error from the most recent deletion attempt, if any. */
     deleteError: string | null;
+    /** Whether a discount deletion is in progress. */
     isDeleting: boolean;
+    /** Whether a discount update is in progress. */
     isUpdating: boolean;
+    /** Error from the most recent active-status update, if any. */
     toggleError: string | null;
+    /** Toggles a discount's active state and updates the local list. */
     toggleDiscount: (discount: DiscountResponse) => Promise<void>;
+    /** Reloads recipes and discounts from the API. */
     reload: () => void;
+    /** Deletes a discount and restores or reloads data if the request fails. */
     removeDiscount: (discount: DiscountResponse) => Promise<void>;
 };
 
+/** Loads discount data and provides actions for updating and deleting it. */
 export function useDiscounts(accessToken: string): UseDiscountsResult {
     const [recipes, setRecipes] = useState<Recipe[] | null>(null);
     const [recipeLoadError, setRecipeLoadError] = useState<string | null>(null);
@@ -79,6 +92,7 @@ export function useDiscounts(accessToken: string): UseDiscountsResult {
         setReloadCount((count) => count + 1);
     }
 
+    /** Removes the discount optimistically, then reconciles state with the API result. */
     async function removeDiscount(discount: DiscountResponse) {
         const previousDiscounts = discounts;
         setDeleteError(null);
@@ -106,6 +120,7 @@ export function useDiscounts(accessToken: string): UseDiscountsResult {
         }
     }
 
+    /** Sends the opposite active state to the API and stores the returned discount. */
     async function toggleDiscount(discount: DiscountResponse) {
         setToggleError(null);
         setIsUpdating(true);

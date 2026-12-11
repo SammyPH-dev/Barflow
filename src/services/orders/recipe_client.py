@@ -15,7 +15,22 @@ def lookup_recipe_prices(
     recipe_ids: list[int],
     authorization: str,
 ) -> dict[int, Decimal]:
-    """Fetch prices for multiple recipes in one request through the gateway."""
+    """Fetch prices for multiple recipes in one request through the gateway.
+
+    Duplicate recipe IDs are removed before the request.
+
+    Args:
+        recipe_ids: Recipe IDs whose current prices are needed.
+        authorization: Authorization header forwarded to the gateway.
+
+    Returns:
+        A mapping from recipe ID to its base price; an empty input returns an
+        empty mapping.
+
+    Raises:
+        HTTPException: If the gateway is unavailable, rejects the request, or
+            returns invalid recipe data.
+    """
     recipe_ids = list(dict.fromkeys(recipe_ids))
     if not recipe_ids:
         return {}
@@ -66,5 +81,17 @@ def lookup_recipe_prices(
 
 
 def lookup_recipe_price(recipe_id: int, authorization: str) -> Optional[Decimal]:
-    """Fetch one recipe price using the bulk recipe endpoint."""
+    """Fetch one recipe price using the bulk recipe endpoint.
+
+    Args:
+        recipe_id: Recipe ID whose current price is needed.
+        authorization: Authorization header forwarded to the gateway.
+
+    Returns:
+        The recipe's base price, or ``None`` if the recipe is not returned.
+
+    Raises:
+        HTTPException: If the gateway is unavailable, rejects the request, or
+            returns invalid recipe data.
+    """
     return lookup_recipe_prices([recipe_id], authorization).get(recipe_id)

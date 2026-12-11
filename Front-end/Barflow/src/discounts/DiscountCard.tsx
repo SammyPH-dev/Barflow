@@ -4,17 +4,27 @@ import { Ban, Tag, Trash2 } from "lucide-react";
 import { formatMoney } from "../inventory/utils/format";
 import type { DiscountResponse } from "./types";
 
+/** Data and actions required to render and manage one discount card. */
 type DiscountCardProps = {
+    /** Discount represented by this card. */
     discount: DiscountResponse;
+    /** Whether the discount has passed its expiry date. */
     isExpired: boolean;
+    /** Whether the discount is inactive but has not expired. */
     isInactive: boolean;
+    /** Disables the delete action while a deletion is in progress. */
     isDeleting: boolean;
+    /** Disables the active-status toggle while an update is in progress. */
     isUpdating: boolean;
+    /** Requests that the discount's active state be toggled. */
     onToggleActivate: (discount: DiscountResponse) => void;
+    /** Requests that the discount be selected for viewing. */
     onSelect: (discount: DiscountResponse) => void;
+    /** Requests that the discount be selected for deletion confirmation. */
     onDelete: (discount: DiscountResponse) => void;
 };
 
+/** Displays a discount's details and its available management actions. */
 export default function DiscountCard({
     discount,
     isExpired,
