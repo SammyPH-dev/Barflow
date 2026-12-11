@@ -1,12 +1,20 @@
 import { useEffect, useRef } from "react";
 import type { DiscountResponse } from "./types";
 
+/** Properties needed to display the discount deletion confirmation. */
 type DeleteDiscountModalProps = {
+    /** Discount the user is being asked to delete. */
     discount: DiscountResponse;
+    /** Called when the user cancels or dismisses the dialog. */
     onCancel: () => void;
+    /** Called when the user confirms; the parent handles the actual deletion. */
     onConfirm: () => void;
 };
 
+/**
+ * Shows a native modal dialog to confirm deleting a discount.
+ * The dialog opens on mount and closes when this component unmounts.
+ */
 export default function DeleteDiscountModal({
     discount,
     onCancel,

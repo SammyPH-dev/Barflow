@@ -12,6 +12,7 @@ import {
     Check,
 } from 'lucide-react';
 
+/** Displays the selected order, its items, totals, and order actions. */
 export function OrderCart({
     selectedOrder,
     taxRate,
@@ -38,6 +39,7 @@ export function OrderCart({
     const selectorButtonRef = useRef<HTMLButtonElement>(null);
     const activeOrder = selectedOrder;
 
+    /** Dismisses the menu on outside clicks or Escape; Escape restores focus. */
     useEffect(() => {
     if (!isTableMenuOpen) return;
 

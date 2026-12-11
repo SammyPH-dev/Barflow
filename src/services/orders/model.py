@@ -22,14 +22,31 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 #defines how data is stored in your MariaDB database (SQLAlchemy ORM tables)
 
 class OrderStatus(StrEnum):
-    """Lifecycle states supported for an order."""
+    """Lifecycle states supported for an order.
+
+    OPEN orders can receive items; IN_PROGRESS orders have started preparation.
+    COMPLETED and CANCELLED are terminal states.
+    """
     OPEN = "OPEN"
     IN_PROGRESS = "IN_PROGRESS"
     COMPLETED = "COMPLETED"
     CANCELLED = "CANCELLED"
 
 class Order(Base):
-    """Persist an order, its financial totals, and its related items."""
+    """Persist an order, its financial totals, and its related items.
+
+    Attributes:
+        table_number: Optional table or service location associated with the order.
+        bartender_id: ID of the bartender who created the order.
+        discount_id: ID of the discount applied to the order, if any.
+        subtotal: Sum of all item line totals before discounts and tax.
+        discount_amount: Amount subtracted from the subtotal.
+        tax_gst: Goods and Services Tax charged on the discounted subtotal.
+        tax_qst: Quebec Sales Tax charged on the discounted subtotal.
+        tip_amount: Tip included in the final total.
+        total_amount: Discounted subtotal plus tax and tip.
+        items: Line items belonging to this order.
+    """
 
     __tablename__ = "orders"
 
@@ -128,7 +145,17 @@ class Order(Base):
     
 
 class OrderItem(Base):
-    """Persist one recipe line item and its price snapshot on an order."""
+    """Persist one recipe line item and its price snapshot on an order.
+
+    Attributes:
+        order_id: ID of the parent order.
+        recipes_id: ID of the recipe in the separate recipe service.
+        quantity: Number of units ordered.
+        unit_price: Price per unit captured when the item is added.
+        line_total: Unit price multiplied by quantity.
+        special_instructions: Optional preparation notes for this item.
+        order: Parent order containing this line item.
+    """
 
     __tablename__ = "order_items"
 

@@ -12,10 +12,13 @@ import { isCurrentDiscount, isExpiredDiscount } from "./discountUtils";
 import type { PageProps } from "../navigation/pageProps";
 import type { DiscountResponse } from "./types";
 
+/** Page props plus an optional menu item to preselect in the discount form. */
 type DiscountsPageProps = PageProps & {
+    /** Recipe ID passed from another page when starting a discount for that item. */
     preselectedRecipeId?: number | null;
 };
 
+/** Displays discount creation, discount lists, and deletion confirmation. */
 export default function DiscountsPage({
     activePage,
     onNavigate,
